@@ -1,0 +1,7 @@
+# Local editor and packaging output
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.zip
+dist/
