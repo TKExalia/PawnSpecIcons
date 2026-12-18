@@ -30,7 +30,7 @@ Do not register as a third-party bag replacement: doing so can disable Pawn's de
 - `Icons.lua`: per-character configuration, exact scale identifiers, class/spec icon mapping, custom-name detection, labels and commands.
 - `Bags.lua`: stock bag discovery, secure hooks, scheduling and independent overlay frames. No changes to the original item button fields, arrow or Pawn code.
 
-The addon handles both legacy container frames and modern `EnumerateValidItems` frames. An event-driven scan coalesces bag refreshes, evaluates a maximum of four new unique links per pass, and retries unresolved items with a short delay. Least-recently-attempted links are evaluated first so pending items cannot starve other slots. Positive and negative results are cached until invalidated by a Pawn refresh or equipment/world/level changes; pending results are not cached. A bounded retry window prevents endless polling on permanently unresolved links. Duplicate links share evaluation results. Cached marks are cleared in combat and recalculated on exit.
+The addon handles both legacy container frames and modern `EnumerateValidItems` frames. An event-driven scan coalesces bag refreshes, evaluates a maximum of four new unique links per pass, and retries unresolved items with a short delay. Least-recently-attempted links are evaluated first so pending items cannot starve other slots. Positive and negative results are cached until invalidated by a Pawn refresh or equipment/world/level changes; pending results are not cached. A bounded retry window prevents endless polling on permanently unresolved links. Duplicate links share evaluation results. Refresh invalidates scoring but does not immediately hide existing markers. While a link is pending, retain its existing overlay only in the same slot for the same hyperlink, bounded by the retry window and an eight-second stale limit. Confirmed negatives and changed or empty slots clear immediately; unchanged marker descriptors avoid resetting textures. Keep attempt order through repeated refreshes to prevent starvation. Marks are cleared in combat and recalculated on exit.
 
 Markers default to 46% of the slot dimensions, with two at the bottom and the third at the top-right. A per-character size setting adjusts them between 30% and 48%; the layout clamps the two bottom markers to fit the slot. Each visible button owns up to three non-interactive marker regions via a private weak-key table. Empty, unsupported, moved or non-upgrade items hide the regions. Existing markers are reused.
 
@@ -50,7 +50,7 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 
 ### Live test checklist
 
-1. Confirm `/psi status` shows version 0.2.1, Pawn ready, default bags.
+1. Confirm `/psi status` shows version 0.2.2, Pawn ready, default bags.
 2. Open bags containing a known Pawn upgrade; check green arrow and marker against the tooltip.
 3. Enable two Pawn scales and verify that an item upgrading both shows two markers.
 4. Move items between slots, change gear and change selected Pawn scales.

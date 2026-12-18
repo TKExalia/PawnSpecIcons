@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2
+
+- Fix markers disappearing and reappearing during ordinary Pawn refreshes: retain confirmed indicators while the same item is re-evaluated.
+- Clear markers immediately on changed or empty slots, confirmed non-upgrades, or disabled advisor; bound pending results to the retry window and eight seconds.
+- Avoid redundant texture updates when the indicator is unchanged, and preserve evaluation fairness across repeated refreshes.
+- Add regression tests for pending refreshes, replacement items and eventual cleanup.
+
 ## 0.2.1
 
 - Enlarge markers to 46% of item slot size by default, after live feedback.

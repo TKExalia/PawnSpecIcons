@@ -1,6 +1,8 @@
 local addon = {}
 local timers, events, scripts, displays, hooks = {}, {}, {}, {}, {}
 local combat, ready, advisor = false, true, true
+local now = 0
+function GetTime() return now end
 PawnSpecIconsDB = nil
 PawnCommon = {Scales = {}}
 SlashCmdList = {}
@@ -9,7 +11,7 @@ local function widget()
     local w = {shown = true}
     function w:Show() self.shown = true end
     function w:Hide() self.shown = false end
-    function w:SetTexture(t) self.texture = t end
+    function w:SetTexture(t) self.texture = t; self.textureUpdates = (self.textureUpdates or 0) + 1 end
     function w:SetText(t) self.text = t end
     function w:GetFont() return "font" end
     function w:SetSize(width,height) self.width,self.height=width,height end
@@ -136,6 +138,39 @@ assert(displays[g].regions[2].texture:find("MagicalSentry",1,true))
 assert(displays[g].regions[5].texture:find("FrostBolt",1,true))
 assert(displays[g].regions[1].width == 17 and displays[g].regions[2].width == 15)
 assert(displays[g].regions[4].point[4] == 19)
+-- Existing markers must not vanish when Pawn invalidates scores or returns pending.
+local oldUpdates = displays[g].regions[2].textureUpdates
+eligibility.multi = "pending"
+hooks[PawnBags].RefreshAll()
+assert(shown(g))
+flush(1)
+assert(shown(g))
+hooks[PawnBags].RefreshAll()
+flush(1)
+assert(shown(g))
+eligibility.multi = true
+flush()
+assert(shown(g))
+assert(displays[g].regions[2].textureUpdates == oldUpdates)
+-- A pending replacement must never inherit the previous item's markers.
+eligibility.replacement = "pending"
+set(1,1,"replacement")
+fire("BAG_UPDATE_DELAYED"); flush(1)
+assert(not shown(g))
+eligibility.replacement = false
+set(1,1,"multi")
+fire("BAG_UPDATE_DELAYED"); flush()
+assert(shown(g))
+-- A refresh with no answer forever must not keep a stale indicator forever.
+eligibility.multi = "pending"
+hooks[PawnBags].RefreshAll(); flush(1)
+assert(shown(g))
+now = now + 9
+flush(3)
+assert(not shown(g))
+eligibility.multi = true
+fire("BAG_UPDATE_DELAYED"); flush()
+assert(shown(g))
 -- A third marker occupies the top-right instead of shrinking the bottom pair.
 upgrades.multi[3] = {ScaleName="Fire",LocalizedScaleName="Fire"}
 refresh()
@@ -159,12 +194,16 @@ fire("BAG_UPDATE_DELAYED"); flush()
 assert(not shown(a) and shown(c) and upgradeCalls.good == goodCallsBeforeMove)
 -- same link, different Pawn results: refresh invalidates cache
 upgrades.good = nil
-refresh()
+hooks[PawnBags].RefreshAll()
+assert(shown(b) and shown(c))
+flush()
 assert(not shown(b) and not shown(c) and upgradeCalls.good == goodCallsBeforeMove + 1)
 -- Many pending links must not starve a later valid link
 for i=1,5 do set(0,i,"aaa" .. i); eligibility["aaa" .. i] = "pending" end
 set(0,6,"zzz"); upgrades.zzz = frost
-fire("BAG_UPDATE_DELAYED"); flush(3)
+fire("BAG_UPDATE_DELAYED"); flush(1)
+hooks[PawnBags].RefreshAll(); flush(1)
+hooks[PawnBags].RefreshAll(); flush(1)
 assert(shown(f))
 for i=1,5 do eligibility["aaa" .. i] = false end
 flush()

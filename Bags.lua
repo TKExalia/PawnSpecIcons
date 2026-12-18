@@ -6,11 +6,16 @@ local scheduled, retries = false, 0
 local MAX_RETRIES = 60
 local EVALUATIONS_PER_SCAN = 4
 local RETRY_DELAY = 0.12
+local MAX_STALE_SECONDS = 8
 local scan, schedule
 
 local function hide(button)
     local overlay = overlays[button]
-    if overlay then overlay.frame:Hide() end
+    if overlay then
+        overlay.frame:Hide()
+        overlay.link = nil
+        overlay.pendingSince = nil
+    end
 end
 
 local function hideAll()
@@ -50,7 +55,15 @@ local function layoutMarker(marker, frame, index, size)
     marker.texture:SetSize(math.max(1, size - 2), math.max(1, size - 2))
 end
 
-local function display(button, upgrades)
+local function sameMarkers(a, b)
+    if not a or #a ~= #b then return false end
+    for i, marker in ipairs(a) do
+        if marker.texture ~= b[i].texture or marker.label ~= b[i].label then return false end
+    end
+    return true
+end
+
+local function display(button, link, upgrades)
     if #upgrades == 0 then hide(button); return end
     local overlay = overlays[button]
     if not overlay then
@@ -62,13 +75,21 @@ local function display(button, upgrades)
         overlays[button] = overlay
     end
     local size = markerSize(button)
+    overlay.link = link
+    overlay.pendingSince = nil
     if overlay.result == upgrades and overlay.size == size then
         overlay.frame:Show()
         return
     end
+    local markers = addon.BuildMarkers(upgrades)
+    local unchanged = overlay.size == size and sameMarkers(overlay.rendered, markers)
     overlay.result = upgrades
     overlay.size = size
-    local markers = addon.BuildMarkers(upgrades)
+    overlay.rendered = markers
+    if unchanged then
+        overlay.frame:Show()
+        return
+    end
     for index = 1, 3 do
         local data = markers[index]
         local marker = overlay.markers[index]
@@ -169,7 +190,7 @@ scan = function()
         hideAll()
         return false
     end
-    local visited, slots, missing, unique = {}, {}, {}, {}
+    local visited, slots, missing, unique, activeLinks = {}, {}, {}, {}, {}
     local pending = false
     local function visit(button)
         if visited[button] then return end
@@ -181,6 +202,7 @@ scan = function()
             return
         end
         slots[#slots + 1] = {button = button, link = link}
+        activeLinks[link] = true
         if cache[link] == nil and not unique[link] then
             unique[link] = true
             missing[#missing + 1] = link
@@ -190,6 +212,12 @@ scan = function()
         hookFrame(frame)
         eachButton(frame, visit)
     end)
+    -- Only retain scheduling history for currently visible links. Do not
+    -- reset that history on Pawn refreshes: frequent invalidations must not
+    -- cause the same first four items to monopolize evaluation.
+    for link in pairs(attempts) do
+        if not activeLinks[link] then attempts[link] = nil end
+    end
     -- Oldest attempt first: slow Pawn/item-data responses cannot starve
     -- upgrades in later bag slots.
     table.sort(missing, function(a, b)
@@ -207,10 +235,22 @@ scan = function()
     for _, slot in ipairs(slots) do
         local upgrades = cache[slot.link]
         if upgrades == nil then
-            hide(slot.button)
+            -- Keep an already-rendered result only while the same exact
+            -- hyperlink is still in this button and Pawn is resolving it.
+            -- Never carry an old indicator over to a different/empty item.
+            local overlay = overlays[slot.button]
+            if overlay and overlay.link == slot.link then
+                local now = GetTime()
+                overlay.pendingSince = overlay.pendingSince or now
+                if retries >= MAX_RETRIES or now - overlay.pendingSince >= MAX_STALE_SECONDS then
+                    hide(slot.button)
+                end
+            else
+                hide(slot.button)
+            end
             pending = true
         else
-            display(slot.button, upgrades)
+            display(slot.button, slot.link, upgrades)
         end
     end
     for button in pairs(overlays) do
@@ -232,8 +272,10 @@ schedule = function(delay)
 end
 
 function addon.Invalidate()
-    cache, attempts, sequence = {}, {}, 0
-    hideAll()
+    cache = {}
+    -- Pawn refreshes can occur frequently. Preserve valid-looking markers
+    -- during revalidation and let the scan remove them on a definite negative.
+    if not addon.IsReady() or not enabled() or InCombatLockdown() then hideAll() end
     request()
 end
 
