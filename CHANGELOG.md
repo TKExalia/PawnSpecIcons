@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- Enlarge markers to 46% of item slot size by default, after live feedback.
+- Fit two large markers side by side along the bottom, with a third/overflow marker at the top-right.
+- Add `/psi size 30–48` for per-character sizing and scale text labels with the marker size.
+- Add layout and resize regression coverage.
+
 ## 0.2.0 - 2026-12-18
 
 - Add specialization markers to stock bag items for each visible Pawn scale that sees an upgrade.

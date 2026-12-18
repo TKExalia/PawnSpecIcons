@@ -1,7 +1,7 @@
 local addon = {}
 assert(loadfile("PawnSpecIcons.lua"))("PawnSpecIcons", addon)
 assert(loadfile("Icons.lua"))("PawnSpecIcons", addon)
-assert(addon.version == "0.2.0")
+assert(addon.version == "0.2.1")
 local result, reason = addon.GetScaleUpgrades(nil)
 assert(result == nil and reason == "invalid-item")
 result, reason = addon.GetScaleUpgrades("item:1")

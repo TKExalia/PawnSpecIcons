@@ -17,23 +17,37 @@ local function hideAll()
     for button in pairs(overlays) do hide(button) end
 end
 
-local function newMarker(frame, index)
+local function newMarker(frame)
     local marker = {}
-    local x = (index - 1) * 12 + 1
     marker.background = frame:CreateTexture(nil, "ARTWORK")
-    marker.background:SetSize(12, 12)
-    marker.background:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, 1)
     marker.background:SetColorTexture(0, 0, 0, 0.92)
     marker.texture = frame:CreateTexture(nil, "OVERLAY")
-    marker.texture:SetSize(10, 10)
     marker.texture:SetPoint("CENTER", marker.background)
     marker.texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     marker.label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     marker.label:SetPoint("CENTER", marker.background)
-    local font = marker.label:GetFont()
-    if font then marker.label:SetFont(font, 8, "OUTLINE") end
     marker.label:SetTextColor(1, 1, 1)
     return marker
+end
+
+-- Two full-size markers fit side-by-side at the bottom. A third occupies
+-- the top-right corner, clear of Pawn's stock top-left upgrade arrow.
+local function markerSize(button)
+    local width, height = button:GetWidth(), button:GetHeight()
+    if width <= 0 or height <= 0 then width, height = 37, 37 end
+    local target = math.min(width, height) * addon.GetSettings().size / 100
+    return math.max(1, math.floor(math.min(target, (width - 3) / 2)))
+end
+
+local function layoutMarker(marker, frame, index, size)
+    marker.background:ClearAllPoints()
+    marker.background:SetSize(size, size)
+    if index == 3 then
+        marker.background:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+    else
+        marker.background:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1 + (index - 1) * (size + 1), 1)
+    end
+    marker.texture:SetSize(math.max(1, size - 2), math.max(1, size - 2))
 end
 
 local function display(button, upgrades)
@@ -47,17 +61,19 @@ local function display(button, upgrades)
         overlay = {frame = frame, markers = {}}
         overlays[button] = overlay
     end
-    if overlay.result == upgrades then
+    local size = markerSize(button)
+    if overlay.result == upgrades and overlay.size == size then
         overlay.frame:Show()
         return
     end
     overlay.result = upgrades
+    overlay.size = size
     local markers = addon.BuildMarkers(upgrades)
     for index = 1, 3 do
         local data = markers[index]
         local marker = overlay.markers[index]
         if data and not marker then
-            marker = newMarker(overlay.frame, index)
+            marker = newMarker(overlay.frame)
             overlay.markers[index] = marker
         end
         if marker then
@@ -66,6 +82,7 @@ local function display(button, upgrades)
                 marker.label:Hide()
                 marker.texture:Hide()
             else
+                layoutMarker(marker, overlay.frame, index, size)
                 marker.background:Show()
                 if data.texture then
                     marker.label:Hide()
@@ -75,7 +92,10 @@ local function display(button, upgrades)
                     marker.texture:Hide()
                     marker.label:SetText(data.label)
                     local font = marker.label:GetFont()
-                    if font then marker.label:SetFont(font, #data.label > 2 and 6 or 8, "OUTLINE") end
+                    if font then
+                        local fontSize = math.max(6, math.floor(size * (#data.label > 2 and 0.48 or 0.67)))
+                        marker.label:SetFont(font, fontSize, "OUTLINE")
+                    end
                     marker.label:Show()
                 end
             end

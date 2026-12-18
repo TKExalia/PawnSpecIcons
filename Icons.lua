@@ -36,6 +36,9 @@ end
 function addon.GetSettings()
     if type(PawnSpecIconsDB) ~= "table" then PawnSpecIconsDB = {} end
     if type(PawnSpecIconsDB.scales) ~= "table" then PawnSpecIconsDB.scales = {} end
+    local size = tonumber(PawnSpecIconsDB.size)
+    if not size or size < 30 or size > 48 then size = 46 end
+    PawnSpecIconsDB.size = size
     return PawnSpecIconsDB
 end
 
@@ -128,6 +131,14 @@ function addon.Command(input)
         settings.disabled = command == "off"
         addon.Invalidate()
         message(settings.disabled and "disabled" or "enabled")
+    elseif command == "size" then
+        local size = tonumber(rest)
+        if not size or size < 30 or size > 48 then
+            message("Marker size is 30–48% of the slot. Default: 46%."); return
+        end
+        settings.size = size
+        addon.Invalidate()
+        message("Marker size: " .. size .. "%")
     elseif command == "list" then
         local list = addon.GetScales()
         if #list == 0 then message("No visible Pawn scales found.") end
@@ -158,6 +169,6 @@ function addon.Command(input)
             .. " | " .. (settings.disabled and "disabled" or "enabled")
             .. " | " .. (PawnIsAThirdPartyBagRegistered and "third-party bags detected (unsupported)" or "default bags"))
     else
-        message("/psi list | icon <number> <spec or texture ID> | label <number> <1–3 characters> | reset <number> | on | off | status")
+        message("/psi list | icon <number> <spec or texture ID> | label <number> <1–3 characters> | reset <number> | size 30–48 | on | off | status")
     end
 end

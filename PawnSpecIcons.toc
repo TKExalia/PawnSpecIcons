@@ -2,7 +2,7 @@
 ## Title: PawnSpecIcons
 ## Notes: Specialization-specific Pawn upgrade indicators.
 ## Author: TKExalia
-## Version: 0.2.0
+## Version: 0.2.1
 ## Dependencies: Pawn
 ## SavedVariablesPerCharacter: PawnSpecIconsDB
 

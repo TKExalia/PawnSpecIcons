@@ -32,7 +32,7 @@ Do not register as a third-party bag replacement: doing so can disable Pawn's de
 
 The addon handles both legacy container frames and modern `EnumerateValidItems` frames. An event-driven scan coalesces bag refreshes, evaluates a maximum of four new unique links per pass, and retries unresolved items with a short delay. Least-recently-attempted links are evaluated first so pending items cannot starve other slots. Positive and negative results are cached until invalidated by a Pawn refresh or equipment/world/level changes; pending results are not cached. A bounded retry window prevents endless polling on permanently unresolved links. Duplicate links share evaluation results. Cached marks are cleared in combat and recalculated on exit.
 
-Each visible button owns up to three non-interactive marker regions via a private weak-key table. Empty, unsupported, moved or non-upgrade items hide the regions. Existing markers are reused.
+Markers default to 46% of the slot dimensions, with two at the bottom and the third at the top-right. A per-character size setting adjusts them between 30% and 48%; the layout clamps the two bottom markers to fit the slot. Each visible button owns up to three non-interactive marker regions via a private weak-key table. Empty, unsupported, moved or non-upgrade items hide the regions. Existing markers are reused.
 
 Custom overrides are saved by exact Pawn scale identifier in `PawnSpecIconsDB`, separately per character. No assumption is made that the current spec equals every enabled Pawn scale.
 
@@ -50,7 +50,7 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 
 ### Live test checklist
 
-1. Confirm `/psi status` shows version 0.2.0, Pawn ready, default bags.
+1. Confirm `/psi status` shows version 0.2.1, Pawn ready, default bags.
 2. Open bags containing a known Pawn upgrade; check green arrow and marker against the tooltip.
 3. Enable two Pawn scales and verify that an item upgrading both shows two markers.
 4. Move items between slots, change gear and change selected Pawn scales.
@@ -59,4 +59,4 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 
 ## Follow-up
 
-Validate texture availability, icon sizing, positions and any custom bag replacement in-game before declaring feature complete. Only consider hiding the original arrow after finding a non-conflicting implementation. A graphical scale settings panel can be built after the first live feedback.
+Initial in-game testing confirmed that indicators appear, but the original markers were too small. Validate the enlarged marker sizing and positions and any custom bag replacement in-game before declaring feature complete. Only consider hiding the original arrow after finding a non-conflicting implementation. A graphical scale settings panel can be built after the first live feedback.

@@ -12,7 +12,10 @@ local function widget()
     function w:SetTexture(t) self.texture = t end
     function w:SetText(t) self.text = t end
     function w:GetFont() return "font" end
-    for _, name in ipairs({"SetSize","SetPoint","SetColorTexture","SetTexCoord","SetFont","SetTextColor","SetAllPoints","SetFrameLevel","EnableMouse"}) do
+    function w:SetSize(width,height) self.width,self.height=width,height end
+    function w:SetPoint(...) self.point={...} end
+    function w:ClearAllPoints() self.point=nil end
+    for _, name in ipairs({"SetColorTexture","SetTexCoord","SetFont","SetTextColor","SetAllPoints","SetFrameLevel","EnableMouse"}) do
         w[name] = function() end
     end
     return w
@@ -94,6 +97,8 @@ local function makeBag(index, legacy, size)
         function button:GetParent() return self.bag end
         function button:GetID() return self.slot end
         function button:GetFrameLevel() return 1 end
+        function button:GetWidth() return self.width or 37 end
+        function button:GetHeight() return self.height or 37 end
         if not legacy then function button:GetBagID() return self.bag:GetID() end end
         b.buttons[i] = button
         if legacy then _G[b:GetName() .. "Item" .. i] = button end
@@ -129,13 +134,33 @@ assert(not shown(c) and not shown(h))
 assert(upgradeCalls.good == 1 and not upgradeCalls.high)
 assert(displays[g].regions[2].texture:find("MagicalSentry",1,true))
 assert(displays[g].regions[5].texture:find("FrostBolt",1,true))
+assert(displays[g].regions[1].width == 17 and displays[g].regions[2].width == 15)
+assert(displays[g].regions[4].point[4] == 19)
+-- A third marker occupies the top-right instead of shrinking the bottom pair.
+upgrades.multi[3] = {ScaleName="Fire",LocalizedScaleName="Fire"}
+refresh()
+assert(displays[g].regions[7].point[1] == "TOPRIGHT")
+assert(displays[g].regions[7].width == 17)
+upgrades.multi[3] = nil
+refresh()
+assert(not displays[g].regions[7].shown)
+-- Resizing and per-character settings trigger a layout refresh.
+g.width, g.height = 30, 30
+fire("BAG_UPDATE_DELAYED"); flush()
+assert(displays[g].regions[1].width == 13)
+g.width, g.height = 37, 37
+addon.Command("size 35"); flush()
+assert(displays[g].regions[1].width == 12)
+addon.Command("size 46"); flush()
+assert(displays[g].regions[1].width == 17)
+local goodCallsBeforeMove = upgradeCalls.good
 set(0,1,nil); set(0,3,"good")
 fire("BAG_UPDATE_DELAYED"); flush()
-assert(not shown(a) and shown(c) and upgradeCalls.good == 1)
+assert(not shown(a) and shown(c) and upgradeCalls.good == goodCallsBeforeMove)
 -- same link, different Pawn results: refresh invalidates cache
 upgrades.good = nil
 refresh()
-assert(not shown(b) and not shown(c) and upgradeCalls.good == 2)
+assert(not shown(b) and not shown(c) and upgradeCalls.good == goodCallsBeforeMove + 1)
 -- Many pending links must not starve a later valid link
 for i=1,5 do set(0,i,"aaa" .. i); eligibility["aaa" .. i] = "pending" end
 set(0,6,"zzz"); upgrades.zzz = frost
