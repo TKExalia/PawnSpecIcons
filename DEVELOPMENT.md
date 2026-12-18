@@ -1,49 +1,62 @@
 # Development
 
-## Project conventions
+## Conventions
 
-- Default branch: `main`.
-- Treat `PawnSpecIcons.toc`, the runtime version and CHANGELOG.md as a coordinated version.
-- Use small, descriptive commits. Update CHANGELOG.md whenever behavior changes.
-- Keep Pawn installed and updated independently; never commit its source, assets or modified versions.
-- Do not duplicate Pawn's scoring, slot comparisons, weapon restrictions or scale visibility rules.
+- Default branch: `main`. Use small, descriptive commits and update CHANGELOG.md as behavior changes.
+- Keep the manifest, runtime version and changelog coordinated.
+- Never commit Pawn's source, assets or modified versions. Do not duplicate its scoring, slot comparisons or scale visibility rules.
+- Prefer secure post-hooks, private addon state and independent non-interactive visual regions.
 
 ## Integration reference
 
-The supplied Pawn 2.14.12 archive targets WoW Forever interface 16001. Inspection identified these integration points:
+The supplied Pawn 2.14.12 archive targets interface 16001. Integration points:
 
 | Runtime API | Purpose |
 | --- | --- |
-| `PawnShouldItemLinkHaveUpgradeArrow(link, true)` | Normal arrow eligibility, including level requirements; nil means defer/retry. |
-| `PawnGetItemData(link)` | Retrieves Pawn's parsed item data. |
-| `PawnIsItemAnUpgrade(item)` | Returns scale-specific upgrade records as its first result. |
-| `PawnBags:RefreshAll()` | Candidate refresh hook after Pawn settings or gear changes. |
+| `PawnIsReady()` | Wait until Pawn has initialized. |
+| `PawnShouldItemLinkHaveUpgradeArrow(link, true)` | Gate eligible items, including level requirements; nil means defer. |
+| `PawnGetItemData(link)` | Retrieve Pawn-parsed item data. |
+| `PawnIsItemAnUpgrade(item)` | Read scale-specific upgrade records from its first return value. |
+| `PawnBags:RefreshAll()` | Post-hook to invalidate the overlay cache. |
+| `PawnBags:IsEnabled()` | Respect the original bag upgrade advisor setting. |
+| `PawnGetAllScalesEx()` | Discover currently visible scale names for configuration. |
+| `PawnCommon.Scales` | Read optional class, spec and icon metadata; never mutate it. |
 
-The upgrade records expose scale name, display name and upgrade percentage. The adapter returns original Lua tables containing just those fields. This is a runtime interface integration, not copied implementation code.
+Do not register as a third-party bag replacement: doing so can disable Pawn's default bag integration.
 
-## Architecture and next steps
+## Implementation
 
-1. Confirm this scaffold loads in the WoW Forever client with the installed Pawn version.
-2. Identify the actual inventory button implementation used by the client (default bags, combined bags or a third-party addon).
-3. Observe existing bag refreshes using secure post-hooks where available; add independent, non-interactive icon regions. Keep Pawn's original green arrow intact by default.
-4. Evaluate only eligible items. Use Pawn's budgeted arrow eligibility API and defer when it returns nil. Cache scale results by item link and invalidate the cache after equipment changes, scale edits and Pawn refreshes.
-5. Associate exact scale identifiers with configurable specialization textures. Avoid inferring custom scale identities solely from their names.
-6. Implement icon cleanup when slots empty, item links change, bags close or scale eligibility changes. Add configuration and test multiple scales.
+- `PawnSpecIcons.lua`: readiness, arrow eligibility and normalized upgrade records.
+- `Icons.lua`: per-character configuration, exact scale identifiers, class/spec icon mapping, custom-name detection, labels and commands.
+- `Bags.lua`: stock bag discovery, secure hooks, scheduling and independent overlay frames. No changes to the original item button fields, arrow or Pawn code.
 
-Do not register as a third-party bag replacement unless a later design explicitly needs it: registration can disable Pawn's default bag integration.
+The addon handles both legacy container frames and modern `EnumerateValidItems` frames. An event-driven scan coalesces bag refreshes, evaluates a maximum of four new unique links per pass, and retries unresolved items with a short delay. Least-recently-attempted links are evaluated first so pending items cannot starve other slots. Positive and negative results are cached until invalidated by a Pawn refresh or equipment/world/level changes; pending results are not cached. A bounded retry window prevents endless polling on permanently unresolved links. Duplicate links share evaluation results. Cached marks are cleared in combat and recalculated on exit.
+
+Each visible button owns up to three non-interactive marker regions via a private weak-key table. Empty, unsupported, moved or non-upgrade items hide the regions. Existing markers are reused.
+
+Custom overrides are saved by exact Pawn scale identifier in `PawnSpecIconsDB`, separately per character. No assumption is made that the current spec equals every enabled Pawn scale.
 
 ## Testing
 
-Run the pure adapter smoke test from the repository root using Lua 5.1:
+In the repository root with Lua 5.1:
 
 ```sh
+luac5.1 -p PawnSpecIcons.lua Icons.lua Bags.lua tests/adapter_test.lua tests/bags_test.lua
 lua5.1 tests/adapter_test.lua
+lua5.1 tests/bags_test.lua
 ```
 
-The test uses mocked Pawn APIs. It does not substitute for in-game verification.
+GitHub Actions runs these checks. Mock coverage includes readiness, level eligibility, multiple/duplicate scales, custom icon labels, hidden scales, legacy and modern buttons, identical links, empty slots, changed items, delayed item data, fairness, invalidation, combat, toggle/visibility and third-party bag suppression. The mock does not establish live frame/API compatibility.
 
-Before releasing the overlay feature, test with a single enabled scale, multiple scales, no eligible scales, empty slots, moves between slots, uncached items, items above player level, equipment swaps, scale visibility changes and reloads. Confirm that existing Pawn arrows still work and that mouse interaction is unchanged.
+### Live test checklist
 
-## Current limitations
+1. Confirm `/psi status` shows version 0.2.0, Pawn ready, default bags.
+2. Open bags containing a known Pawn upgrade; check green arrow and marker against the tooltip.
+3. Enable two Pawn scales and verify that an item upgrading both shows two markers.
+4. Move items between slots, change gear and change selected Pawn scales.
+5. Test `/psi list`, `/psi label`, `/psi reset`, on/off, and reload.
+6. Report screenshots and any Lua errors. Confirm no clicks are intercepted or native stack counts obscured.
 
-v0.1.0 contains the manifest, a scale-data adapter and basic mock tests. It does not hook bag frames, render icons, assign specialization textures or provide a settings UI. The adapter assumes callers have already waited for Pawn initialization; a later integration must enforce readiness and frame budgeting. No live in-game compatibility has been verified yet.
+## Follow-up
+
+Validate texture availability, icon sizing, positions and any custom bag replacement in-game before declaring feature complete. Only consider hiding the original arrow after finding a non-conflicting implementation. A graphical scale settings panel can be built after the first live feedback.

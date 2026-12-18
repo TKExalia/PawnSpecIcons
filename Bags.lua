@@ -1,0 +1,260 @@
+local _, addon = ...
+local overlays = setmetatable({}, {__mode = "k"})
+local hooked = setmetatable({}, {__mode = "k"})
+local cache, attempts, sequence = {}, {}, 0
+local scheduled, retries = false, 0
+local MAX_RETRIES = 60
+local EVALUATIONS_PER_SCAN = 4
+local RETRY_DELAY = 0.12
+local scan, schedule
+
+local function hide(button)
+    local overlay = overlays[button]
+    if overlay then overlay.frame:Hide() end
+end
+
+local function hideAll()
+    for button in pairs(overlays) do hide(button) end
+end
+
+local function newMarker(frame, index)
+    local marker = {}
+    local x = (index - 1) * 12 + 1
+    marker.background = frame:CreateTexture(nil, "ARTWORK")
+    marker.background:SetSize(12, 12)
+    marker.background:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, 1)
+    marker.background:SetColorTexture(0, 0, 0, 0.92)
+    marker.texture = frame:CreateTexture(nil, "OVERLAY")
+    marker.texture:SetSize(10, 10)
+    marker.texture:SetPoint("CENTER", marker.background)
+    marker.texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    marker.label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    marker.label:SetPoint("CENTER", marker.background)
+    local font = marker.label:GetFont()
+    if font then marker.label:SetFont(font, 8, "OUTLINE") end
+    marker.label:SetTextColor(1, 1, 1)
+    return marker
+end
+
+local function display(button, upgrades)
+    if #upgrades == 0 then hide(button); return end
+    local overlay = overlays[button]
+    if not overlay then
+        local frame = CreateFrame("Frame", nil, button)
+        frame:SetAllPoints(button)
+        frame:SetFrameLevel(button:GetFrameLevel() + 5)
+        frame:EnableMouse(false)
+        overlay = {frame = frame, markers = {}}
+        overlays[button] = overlay
+    end
+    if overlay.result == upgrades then
+        overlay.frame:Show()
+        return
+    end
+    overlay.result = upgrades
+    local markers = addon.BuildMarkers(upgrades)
+    for index = 1, 3 do
+        local data = markers[index]
+        local marker = overlay.markers[index]
+        if data and not marker then
+            marker = newMarker(overlay.frame, index)
+            overlay.markers[index] = marker
+        end
+        if marker then
+            if not data then
+                marker.background:Hide()
+                marker.label:Hide()
+                marker.texture:Hide()
+            else
+                marker.background:Show()
+                if data.texture then
+                    marker.label:Hide()
+                    marker.texture:SetTexture(data.texture)
+                    marker.texture:Show()
+                else
+                    marker.texture:Hide()
+                    marker.label:SetText(data.label)
+                    local font = marker.label:GetFont()
+                    if font then marker.label:SetFont(font, #data.label > 2 and 6 or 8, "OUTLINE") end
+                    marker.label:Show()
+                end
+            end
+        end
+    end
+    overlay.frame:Show()
+end
+
+-- Discover only the stock container buttons; Pawn itself handles all scoring.
+local function eachButton(frame, visit)
+    if not frame or not frame:IsVisible() then return end
+    if type(frame.EnumerateValidItems) == "function" then
+        for _, button in frame:EnumerateValidItems() do
+            if button then visit(button) end
+        end
+    elseif frame.GetName and frame:GetName() and type(frame.size) == "number" then
+        for i = 1, frame.size do
+            local button = _G[frame:GetName() .. "Item" .. i]
+            if button then visit(button) end
+        end
+    end
+end
+
+local function eachFrame(visit)
+    if ContainerFrameCombinedBags then visit(ContainerFrameCombinedBags) end
+    for i = 1, (NUM_TOTAL_BAG_FRAMES or NUM_CONTAINER_FRAMES or 13) do
+        local frame = _G["ContainerFrame" .. i]
+        if frame then visit(frame) end
+    end
+end
+
+local function itemAt(button)
+    if button.isExtended or not button:IsVisible() or not button.GetID then return nil end
+    local parent = button:GetParent()
+    local bag = button.GetBagID and button:GetBagID() or (parent and parent.GetID and parent:GetID())
+    local slot = button:GetID()
+    if type(bag) ~= "number" or type(slot) ~= "number" or slot < 1 then return nil end
+    if C_Container and C_Container.GetContainerItemInfo then
+        local info = C_Container.GetContainerItemInfo(bag, slot)
+        if info and (info.stackCount or 0) > 0 then
+            return info.hyperlink, not info.hyperlink
+        end
+    elseif type(GetContainerItemLink) == "function" then
+        return GetContainerItemLink(bag, slot)
+    end
+end
+
+local function enabled()
+    return not addon.GetSettings().disabled
+        and not PawnIsAThirdPartyBagRegistered
+        and PawnBags and PawnBags.IsEnabled and PawnBags:IsEnabled()
+end
+
+local function request()
+    retries = 0
+    schedule(0)
+end
+
+local function hookFrame(frame)
+    if hooked[frame] then return end
+    hooked[frame] = true
+    frame:HookScript("OnShow", request)
+    frame:HookScript("OnHide", request)
+    if type(frame.UpdateItems) == "function" then
+        hooksecurefunc(frame, "UpdateItems", request)
+    end
+end
+
+scan = function()
+    if not addon.IsReady() or not enabled() or InCombatLockdown() then
+        hideAll()
+        return false
+    end
+    local visited, slots, missing, unique = {}, {}, {}, {}
+    local pending = false
+    local function visit(button)
+        if visited[button] then return end
+        visited[button] = true
+        local link, uncached = itemAt(button)
+        if not link then
+            hide(button)
+            if uncached then pending = true end
+            return
+        end
+        slots[#slots + 1] = {button = button, link = link}
+        if cache[link] == nil and not unique[link] then
+            unique[link] = true
+            missing[#missing + 1] = link
+        end
+    end
+    eachFrame(function(frame)
+        hookFrame(frame)
+        eachButton(frame, visit)
+    end)
+    -- Oldest attempt first: slow Pawn/item-data responses cannot starve
+    -- upgrades in later bag slots.
+    table.sort(missing, function(a, b)
+        local left, right = attempts[a] or 0, attempts[b] or 0
+        if left == right then return a < b end
+        return left < right
+    end)
+    for index = 1, math.min(#missing, EVALUATIONS_PER_SCAN) do
+        local link = missing[index]
+        sequence = sequence + 1
+        attempts[link] = sequence
+        local upgrades = addon.Evaluate(link)
+        if upgrades ~= nil then cache[link] = upgrades end
+    end
+    for _, slot in ipairs(slots) do
+        local upgrades = cache[slot.link]
+        if upgrades == nil then
+            hide(slot.button)
+            pending = true
+        else
+            display(slot.button, upgrades)
+        end
+    end
+    for button in pairs(overlays) do
+        if not visited[button] then hide(button) end
+    end
+    return pending
+end
+
+schedule = function(delay)
+    if scheduled then return end
+    scheduled = true
+    C_Timer.After(delay, function()
+        scheduled = false
+        if scan() and retries < MAX_RETRIES then
+            retries = retries + 1
+            schedule(RETRY_DELAY)
+        end
+    end)
+end
+
+function addon.Invalidate()
+    cache, attempts, sequence = {}, {}, 0
+    hideAll()
+    request()
+end
+
+local started
+local function start()
+    if started then return end
+    started = true
+    eachFrame(hookFrame)
+    if type(ContainerFrame_Update) == "function" then
+        hooksecurefunc("ContainerFrame_Update", request)
+    end
+    if ContainerFrameMixin and type(ContainerFrameMixin.UpdateItems) == "function" then
+        hooksecurefunc(ContainerFrameMixin, "UpdateItems", request)
+    end
+    if PawnBags and type(PawnBags.RefreshAll) == "function" then
+        hooksecurefunc(PawnBags, "RefreshAll", addon.Invalidate)
+    end
+    SLASH_PAWNSPECICONS1 = "/psi"
+    SLASH_PAWNSPECICONS2 = "/pawnspecicons"
+    SlashCmdList.PAWNSPECICONS = addon.Command
+    request()
+end
+
+local eventFrame = CreateFrame("Frame")
+for _, event in ipairs({"PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED",
+    "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED",
+    "PLAYER_REGEN_DISABLED", "PLAYER_ENTERING_WORLD"}) do
+    eventFrame:RegisterEvent(event)
+end
+eventFrame:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_LOGIN" then
+        start()
+    elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "PLAYER_LEVEL_UP"
+        or event == "PLAYER_ENTERING_WORLD" then
+        addon.Invalidate()
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        hideAll()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        addon.Invalidate()
+    else
+        request()
+    end
+end)
+if IsLoggedIn and IsLoggedIn() then start() end

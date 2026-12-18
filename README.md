@@ -1,29 +1,46 @@
 # PawnSpecIcons
 
-An independent World of Warcraft: Forever companion addon for [Pawn](https://www.curseforge.com/wow/addons/pawn), intended to identify the Pawn scales for which an inventory item is an upgrade.
+An independent World of Warcraft: Forever companion addon for [Pawn](https://www.curseforge.com/wow/addons/pawn). It shows which of your visible Pawn scales consider a bag item an upgrade.
 
-**Status:** v0.1.0 is a development foundation, not a feature-complete release. It loads alongside Pawn and provides a small adapter for reading scale-specific upgrade results. Inventory overlays and settings are not implemented yet.
+**Status:** v0.2.0 is the first in-game test build.
 
 ## Installation
 
-1. Install Pawn separately in WoW Forever.
-2. Clone this repository into your game's `Interface/AddOns/PawnSpecIcons` directory using GitHub Desktop or Git.
-3. Ensure `PawnSpecIcons.toc` is directly inside that folder, not inside a second nested directory.
-4. Enable Pawn and PawnSpecIcons in the in-game AddOns list, then reload the UI.
+1. Install Pawn separately.
+2. Clone this repository using GitHub Desktop into your game's `Interface/AddOns/PawnSpecIcons` folder.
+3. Ensure `PawnSpecIcons.toc` is directly inside that folder (not another nested subfolder).
+4. Enable Pawn and PawnSpecIcons, then reload the UI.
 
-Target interface: `16001`. The reference Pawn version is 2.14.12.
+Target interface: `16001`. Reference Pawn version: 2.14.12.
 
-## Planned features
+## How it works
 
-- Show a small specialization or custom scale indicator beside Pawn's green inventory upgrade arrow.
-- Show multiple indicators for upgrades across multiple enabled scales.
-- Refresh indicators when gear, bag contents or Pawn scales change.
-- Support custom scale indicators and an optional original-arrow visibility setting.
+- A small specialization icon appears along the lower-left edge of eligible inventory items, alongside Pawn's unmodified green arrow.
+- Items that upgrade multiple visible scales show more than one marker (up to three, with an overflow count if needed).
+- Known scales use specialization artwork already available from the game. Custom scales with an unambiguous class-specific specialization name can be recognized automatically; others use a compact text label.
+- Results refresh on bag changes, Pawn refreshes, equipment changes, level changes and combat exit.
+- Scale-specific results use Pawn's calculations. Item-level-only upgrades retain the original Pawn arrow but have no scale marker.
+- The companion follows Pawn's bag-arrow setting. It leaves the original arrow and all Pawn settings untouched.
+
+### Commands
+
+| Command | Purpose |
+| --- | --- |
+| `/psi list` | List visible scales with their configuration numbers |
+| `/psi icon 2 frost` | Give scale 2 a Frost icon (or use a numeric texture ID) |
+| `/psi label 2 FR` | Give scale 2 a custom 1–3 character label |
+| `/psi reset 2` | Restore automatic detection for that scale |
+| `/psi on` / `/psi off` | Enable or disable companion overlays |
+| `/psi status` | Report the version, Pawn readiness and bag compatibility |
+
+Scale numbers come from the current `/psi list`. Settings are saved by exact scale identifier, per character. Scales that share the same specialization can look identical; assign custom labels to distinguish them.
+
+## Limitations
+
+Stock bags (legacy and modern/combined API shapes) are implemented; third-party bag replacements are not supported. Overlays are hidden during combat to avoid changing bag frames. The original arrow is deliberately retained; there is no option to hide it yet. The in-game layout and texture availability must be validated on WoW Forever. Mocked regression tests are included.
 
 ## Independence and licence
 
-PawnSpecIcons depends on Pawn's installed runtime and does not distribute, patch or replace Pawn. No Pawn source code or assets are included. Pawn's calculations remain authoritative.
-
-Pawn is a separate project by Travis Spomer, under its own licence. The MIT licence in this repository applies only to original PawnSpecIcons code and documentation. This project is unofficial and is not affiliated with Pawn or World of Warcraft: Forever.
+PawnSpecIcons relies on Pawn's installed runtime. It does not distribute, patch or replace Pawn or its assets. Pawn is a separate project by Travis Spomer, under its own licence. The MIT licence in this repository applies only to original PawnSpecIcons code and documentation. This project is unofficial, and is not affiliated with Pawn or World of Warcraft: Forever.
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for technical details and [CHANGELOG.md](CHANGELOG.md) for version history.
