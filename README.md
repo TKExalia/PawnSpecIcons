@@ -2,7 +2,7 @@
 
 An independent World of Warcraft: Forever companion addon for [Pawn](https://www.curseforge.com/wow/addons/pawn). It shows which of your visible Pawn scales consider a bag item an upgrade.
 
-**Status:** v0.2.3 adds two-handed upgrade comparisons.
+**Status:** v0.2.4 adds a green arrow for companion-only two-handed upgrades.
 
 ## Installation
 
@@ -15,11 +15,11 @@ Target interface: `16001`. Reference Pawn version: 2.14.12.
 
 ## How it works
 
-- A larger specialization icon appears along the lower-left edge of eligible inventory items, alongside Pawn's unmodified green arrow.
+- A larger specialization icon appears along the lower-left edge of eligible inventory items, alongside the green upgrade arrow.
 - Items that upgrade multiple visible scales show two large bottom markers; a third marker or overflow count appears in the top-right corner.
 - Known scales use specialization artwork already available from the game. Custom scales with an unambiguous class-specific specialization name can be recognized automatically; others use a compact text label.
 - Results refresh on bag changes, Pawn refreshes, equipment changes, level changes and combat exit. Existing markers remain visible while the same item is being rechecked; definite non-upgrades and moved or emptied slots clear them.
-- Scale-specific results use Pawn's calculations. When wearing a one-handed weapon, a two-handed candidate can additionally earn a scale icon if its unenchanted Pawn score beats the sum of the equipped main-hand and off-hand scores. Only visible scales that permit two-handed upgrades are considered. A companion-only upgrade need not have a native green arrow; other item-level-only upgrades still have no scale icon.
+- Scale-specific results use Pawn's calculations. When wearing a one-handed weapon, a two-handed candidate can additionally earn a scale icon if its unenchanted Pawn score beats the sum of the equipped main-hand and off-hand scores. Only visible scales that permit two-handed upgrades are considered. A companion-only upgrade displays an independent green arrow using the stock game artwork. If Pawn already shows an arrow, the companion does not display an extra one. Other item-level-only upgrades still have no scale icon.
 - The companion follows Pawn's bag-arrow setting. It leaves the original arrow and all Pawn settings untouched.
 
 ### Commands

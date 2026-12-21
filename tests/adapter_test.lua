@@ -1,7 +1,7 @@
 local addon = {}
 assert(loadfile("PawnSpecIcons.lua"))("PawnSpecIcons", addon)
 assert(loadfile("Icons.lua"))("PawnSpecIcons", addon)
-assert(addon.version == "0.2.3")
+assert(addon.version == "0.2.4")
 local result, reason = addon.GetScaleUpgrades(nil)
 assert(result == nil and reason == "invalid-item")
 result, reason = addon.GetScaleUpgrades("item:1")
@@ -104,6 +104,15 @@ assert(addon.GetSettings().crossWeapons)
 result=addon.Evaluate("staff")
 assert(#result==1 and result[1].name=="Arms" and result[1].label=="Arms PvE")
 assert(result[1].crossWeapon and math.abs(result[1].percent-15/85)<0.00001)
+assert(result.companionArrow == true)
+-- Native item-level-only arrows must not receive an extra companion arrow.
+local previousUpgrade = PawnIsItemAnUpgrade
+PawnIsItemAnUpgrade = function() return nil end
+PawnShouldItemLinkHaveUpgradeArrow = function() return true end
+result=addon.Evaluate("staff")
+assert(#result==1 and result.companionArrow==false)
+PawnIsItemAnUpgrade=previousUpgrade
+PawnShouldItemLinkHaveUpgradeArrow=function() return false end
 assert(#PawnSpecIconsAPI.GetCrossWeaponUpgrades("staff")==1)
 scores.staff=80;assert(#addon.Evaluate("staff")==0) -- beats main alone, not combined
 scores.staff=85;assert(#addon.Evaluate("staff")==0) -- tie

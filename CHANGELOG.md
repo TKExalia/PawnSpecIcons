@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.4 — 2026-12-21
+
+- Show an independent native-style green up arrow for companion-only two-handed upgrades. Match the original bag icon’s artwork/position when available.
+- Never show an extra companion arrow when Pawn’s native result already requests one or the stock icon is visible. Keep the original icon untouched.
+- Reuse arrow regions and preserve existing refresh, stale-result, combat and slot cleanup behavior.
+- Regression coverage for native item-level-only results, cached and pending updates, native visibility, and fallback layout. In-game appearance pending.
+
 ## 0.2.3 — 2026-12-21
 
 - Optionally identify two-handed upgrades against the currently equipped one-hand and off-hand combination, using the sum of their unenchanted Pawn scores for each visible scale. Enabled per character by default; /psi weapons on/off.

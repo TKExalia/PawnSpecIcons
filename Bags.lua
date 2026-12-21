@@ -63,6 +63,50 @@ local function sameMarkers(a, b)
     return true
 end
 
+-- Use the game's existing native upgrade artwork on a separate region.
+-- Read stock icon properties, but never change the native icon itself.
+local function updateArrow(overlay, button, upgrades)
+    local native = button.UpgradeIcon
+    if not upgrades or not upgrades.companionArrow or not addon.GetSettings().crossWeapons
+        or (native and native.IsShown and native:IsShown()) then
+        if overlay.arrow then overlay.arrow:Hide() end
+        return
+    end
+    local arrow = overlay.arrow
+    if not arrow then
+        arrow = overlay.frame:CreateTexture(nil, "OVERLAY")
+        overlay.arrow = arrow
+        local atlas = native and native.GetAtlas and native:GetAtlas()
+        local texture = native and native.GetTexture and native:GetTexture()
+        if atlas and arrow.SetAtlas then
+            arrow:SetAtlas(atlas, false)
+        elseif texture then
+            arrow:SetTexture(texture)
+            if native.GetTexCoord then arrow:SetTexCoord(native:GetTexCoord()) end
+        elseif arrow.SetAtlas then
+            arrow:SetAtlas("bags-greenarrow", false)
+        end
+    end
+    if native and native.GetWidth and native.GetHeight
+        and native:GetWidth() > 0 and native:GetHeight() > 0 then
+        -- Match the exact stock icon size and anchor when it is present.
+        if overlay.arrowAnchor ~= native then
+            arrow:ClearAllPoints()
+            arrow:SetAllPoints(native)
+            overlay.arrowAnchor, overlay.arrowSize = native, nil
+        end
+    else
+        local size = math.max(1, math.floor(math.min(button:GetWidth(), button:GetHeight()) * 0.5))
+        if overlay.arrowAnchor or overlay.arrowSize ~= size then
+            arrow:ClearAllPoints()
+            arrow:SetSize(size, size)
+            arrow:SetPoint("TOPLEFT", overlay.frame, "TOPLEFT", 0, 0)
+            overlay.arrowAnchor, overlay.arrowSize = nil, size
+        end
+    end
+    arrow:Show()
+end
+
 local function display(button, link, upgrades)
     if #upgrades == 0 then hide(button); return end
     local overlay = overlays[button]
@@ -77,6 +121,8 @@ local function display(button, link, upgrades)
     local size = markerSize(button)
     overlay.link = link
     overlay.pendingSince = nil
+    -- Refresh arrow visibility even when the specialization markers are cached.
+    updateArrow(overlay, button, upgrades)
     if overlay.result == upgrades and overlay.size == size then
         overlay.frame:Show()
         return
@@ -244,6 +290,8 @@ scan = function()
                 overlay.pendingSince = overlay.pendingSince or now
                 if retries >= MAX_RETRIES or now - overlay.pendingSince >= MAX_STALE_SECONDS then
                     hide(slot.button)
+                else
+                    updateArrow(overlay, slot.button, overlay.result)
                 end
             else
                 hide(slot.button)

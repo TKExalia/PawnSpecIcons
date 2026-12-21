@@ -50,7 +50,7 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 
 ### Live test checklist
 
-1. Confirm `/psi status` shows version 0.2.3, Pawn ready, default bags.
+1. Confirm `/psi status` shows version 0.2.4, Pawn ready, default bags.
 2. Open bags containing a known Pawn upgrade; check green arrow and marker against the tooltip.
 3. Enable two Pawn scales and verify that an item upgrading both shows two markers.
 4. Move items between slots, change gear and change selected Pawn scales.
@@ -63,7 +63,13 @@ Pawn removed the global both-weapon-types option and suppresses cross-handedness
 
 PawnSpecIconsAPI.version = 1; GetCrossWeaponUpgrades(link) returns a fresh scale result array (empty = definite no; nil = pending). RegisterForUpdates(callback) subscribes to changes in the per-character crossWeapons setting. Normal Pawn refreshes and equipment changes are still handled by each consumer. The comparison is on by default, independent of overlay visibility. No changes to Pawn's arrow, tooltips, configuration or data.
 
-Live test: with 1H/shield equipped, compare the candidate 2H's raw weight scores against both equipped items for a visible scale allowing 2H. A higher combined value displays the companion spec icon even without the Pawn arrow. Check a weaker two-hander, switch weapons, toggle /psi weapons off/on, and confirm both PawnSpecIcons and LootAdvisor 0.1.4 update. Verify /psi status and screenshot before treating this as client-validated.
+Live test: with 1H/shield equipped, compare the candidate 2H's raw weight scores against both equipped items for a visible scale allowing 2H. A higher combined value displays the companion spec icon and independent green arrow when the Pawn arrow is absent. Check a weaker two-hander, switch weapons, toggle /psi weapons off/on, and confirm both PawnSpecIcons and LootAdvisor 0.1.4 update. Verify /psi status and screenshot before treating this as client-validated.
+
+## v0.2.4 companion arrow
+
+Live feedback confirmed companion 2H spec markers appear but lacked the up arrow. Keep native eligibility in the result array as companionArrow only when Pawn’s arrow predicate was false and an independent upgrade was found. Bags.lua renders a separate non-interactive texture, reading the native UpgradeIcon atlas/texture and geometry where present; otherwise use the stock bags-greenarrow atlas at the top-left. Native visibility is checked on cache hits and while retained results are pending. Never write to the stock arrow, and reuse the companion texture with unchanged layout. The integration API remains version 1, so LootAdvisor does not need updating.
+
+Live check: compare an ordinary native upgrade with a 2H companion-only upgrade, verify both have a single green arrow, then move, equip or remove the item and toggle /psi weapons off/on. Confirm no duplicate icons or flicker.
 
 ## Follow-up
 

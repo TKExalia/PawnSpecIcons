@@ -11,13 +11,19 @@ local function widget()
     local w = {shown = true}
     function w:Show() self.shown = true end
     function w:Hide() self.shown = false end
+    function w:IsShown() return self.shown end
+    function w:SetAtlas(atlas) self.atlas=atlas end
+    function w:GetAtlas() return self.atlas end
+    function w:GetWidth() return self.width or 0 end
+    function w:GetHeight() return self.height or 0 end
     function w:SetTexture(t) self.texture = t; self.textureUpdates = (self.textureUpdates or 0) + 1 end
     function w:SetText(t) self.text = t end
     function w:GetFont() return "font" end
     function w:SetSize(width,height) self.width,self.height=width,height end
     function w:SetPoint(...) self.point={...} end
-    function w:ClearAllPoints() self.point=nil end
-    for _, name in ipairs({"SetColorTexture","SetTexCoord","SetFont","SetTextColor","SetAllPoints","SetFrameLevel","EnableMouse"}) do
+    function w:ClearAllPoints() self.point=nil;self.allPoints=nil end
+    function w:SetAllPoints(target) self.allPoints=target end
+    for _, name in ipairs({"SetColorTexture","SetTexCoord","SetFont","SetTextColor","SetFrameLevel","EnableMouse"}) do
         w[name] = function() end
     end
     return w
@@ -229,4 +235,55 @@ combat = false; fire("PLAYER_REGEN_ENABLED"); flush(); assert(shown(g))
 -- turning the companion off leaves Pawn alone
 addon.Command("off"); flush(); assert(not shown(g))
 addon.Command("on"); flush(); assert(shown(g))
-print("PawnSpecIcons bag lifecycle tests passed")
+-- Companion-only results receive an independent stock-looking up arrow.
+-- Native arrows remain unmodified, including when results are cached/pending.
+local evaluate=addon.Evaluate
+local mode="cross"
+function addon.Evaluate(link)
+    if link=="cross" then
+        if mode=="pending" then return nil end
+        if mode=="no" then return {} end
+        return {{name="Frost",label="Frost",crossWeapon=true},companionArrow=mode=="cross"}
+    end
+    return evaluate(link)
+end
+local native=widget()
+native:SetAtlas("bags-greenarrow")
+native:SetSize(18,18)
+native:Hide()
+a.UpgradeIcon=native
+set(0,1,"cross");fire("BAG_UPDATE_DELAYED");flush()
+assert(shown(a))
+local function arrowFor(button)
+    for _, region in ipairs(displays[button].regions) do
+        if region.atlas=="bags-greenarrow" then return region end
+    end
+end
+local arrow=assert(arrowFor(a))
+assert(arrow.shown and arrow.allPoints==native and not native.shown)
+-- A native arrow becoming visible suppresses the independent one without
+-- modifying native state; cache-hit refreshes must still update visibility.
+native:Show()
+fire("BAG_UPDATE_DELAYED");flush()
+assert(not arrow.shown and native.shown)
+native:Hide()
+fire("BAG_UPDATE_DELAYED");flush()
+assert(arrow.shown and not native.shown and arrowFor(a)==arrow)
+mode="pending";hooks[PawnBags].RefreshAll();flush(1)
+assert(shown(a) and arrow.shown)
+native:Show();flush(1)
+assert(not arrow.shown and native.shown)
+mode="native";flush()
+assert(shown(a) and not arrow.shown and native.shown)
+native:Hide();mode="cross";refresh()
+assert(arrow.shown and shown(a))
+-- Standalone fallback for stock-style bags without the native texture field.
+set(0,2,"cross");fire("BAG_UPDATE_DELAYED");flush()
+local fallback=assert(arrowFor(b))
+assert(fallback.shown and fallback.point[1]=="TOPLEFT")
+mode="no";refresh();assert(not shown(a) and not shown(b))
+mode="cross";refresh();assert(shown(a) and arrow.shown)
+set(0,1,nil);fire("BAG_UPDATE_DELAYED");flush();assert(not shown(a))
+addon.Command("off");flush();assert(not shown(b))
+addon.Command("on");flush();assert(shown(b))
+print("PawnSpecIcons bag lifecycle and companion arrow tests passed")

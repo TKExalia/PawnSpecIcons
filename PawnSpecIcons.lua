@@ -1,5 +1,5 @@
 local _, addon = ...
-addon.version = "0.2.3"
+addon.version = "0.2.4"
 
 function addon.IsReady()
     return type(PawnIsReady) == "function" and PawnIsReady()
@@ -150,5 +150,11 @@ function addon.Evaluate(link)
         local upgrades, reason = addon.GetScaleUpgrades(link)
         if not upgrades or #upgrades > 0 then return upgrades, reason end
     end
-    return addon.GetCrossWeaponUpgrades(link)
+    local cross, reason = addon.GetCrossWeaponUpgrades(link)
+    if cross and #cross > 0 then
+        -- Native item-level-only upgrades can still have a stock arrow.
+        -- The companion must draw its own arrow only when Pawn said false.
+        cross.companionArrow = not eligible
+    end
+    return cross, reason
 end
