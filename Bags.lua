@@ -319,7 +319,16 @@ schedule = function(delay)
     end)
 end
 
+local function invalidateBagPairs()
+    addon.InvalidatePairInventory()
+    for link, result in pairs(cache) do
+        if result.bagDependent then cache[link] = nil end
+    end
+    request()
+end
+
 function addon.Invalidate()
+    addon.InvalidatePairInventory()
     cache = {}
     -- Pawn refreshes can occur frequently. Preserve valid-looking markers
     -- during revalidation and let the scan remove them on a definite negative.
@@ -350,8 +359,8 @@ end
 local eventFrame = CreateFrame("Frame")
 for _, event in ipairs({"PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED",
     "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED",
-    "PLAYER_REGEN_DISABLED", "PLAYER_ENTERING_WORLD"}) do
-    eventFrame:RegisterEvent(event)
+    "PLAYER_REGEN_DISABLED", "PLAYER_ENTERING_WORLD", "ITEM_DATA_LOAD_RESULT"}) do
+    pcall(eventFrame.RegisterEvent, eventFrame, event)
 end
 eventFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
@@ -359,6 +368,9 @@ eventFrame:SetScript("OnEvent", function(_, event)
     elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "PLAYER_LEVEL_UP"
         or event == "PLAYER_ENTERING_WORLD" then
         addon.Invalidate()
+    elseif event == "BAG_UPDATE_DELAYED" or event == "GET_ITEM_INFO_RECEIVED"
+        or event == "ITEM_DATA_LOAD_RESULT" then
+        invalidateBagPairs()
     elseif event == "PLAYER_REGEN_DISABLED" then
         hideAll()
     elseif event == "PLAYER_REGEN_ENABLED" then

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.5 — 2026-12-21
+
+- Add reverse cross-weapon comparisons: while a two-handed weapon is equipped, evaluate each one-hand or shield/held-off-hand candidate with its best compatible carried partner for every visible Pawn scale.
+- Mark both pieces of an improving set, including the existing LootAdvisor API protection. A main-hand may qualify alone; an off-hand requires a usable, positive-score main-hand. Respect level requirements and per-scale weapon restrictions.
+- Share complete carried-bag snapshots and per-scale partner scores; invalidate pair-dependent results when bag contents, item data, equipment or Pawn settings change. Incomplete partner data defers evaluation.
+- Cover the Restoration-versus-Enhancement example, cross-slot bag changes, ties, missing/over-level partners, and UI/API behavior. Live testing pending.
+
 ## 0.2.4 — 2026-12-21
 
 - Show an independent native-style green up arrow for companion-only two-handed upgrades. Match the original bag icon’s artwork/position when available.

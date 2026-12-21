@@ -4,7 +4,7 @@
 
 - Default branch: `main`. Use small, descriptive commits and update CHANGELOG.md as behavior changes.
 - Keep the manifest, runtime version and changelog coordinated.
-- Never commit Pawn's source, assets or modified versions. Use its scoring and scale visibility APIs; the explicitly requested alternate 2H versus equipped 1H/off-hand comparison is independent.
+- Never commit Pawn's source, assets or modified versions. Use its scoring and scale visibility APIs; the explicitly requested cross-handed weapon comparisons are independent.
 - Prefer secure post-hooks, private addon state and independent non-interactive visual regions.
 
 ## Integration reference
@@ -50,7 +50,7 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 
 ### Live test checklist
 
-1. Confirm `/psi status` shows version 0.2.4, Pawn ready, default bags.
+1. Confirm `/psi status` shows version 0.2.5, Pawn ready, default bags.
 2. Open bags containing a known Pawn upgrade; check green arrow and marker against the tooltip.
 3. Enable two Pawn scales and verify that an item upgrading both shows two markers.
 4. Move items between slots, change gear and change selected Pawn scales.
@@ -59,7 +59,7 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 
 ## v0.2.3 compatibility extension
 
-Pawn removed the global both-weapon-types option and suppresses cross-handedness native upgrades. Use PawnGetSingleValueFromItem's second (unenchanted) return rather than implementing stat calculations. For a 2H candidate and an equipped 1H, sum the currently equipped main-hand and off-hand scores (empty off-hand = zero); compare strictly greater. Evaluate each visible scale and consult PawnGetShowUpgradesForWeapons(name, 2). Check required level before scoring and reject zero-score/unusable candidates. Missing metadata/scores defer; the existing bounded scans handle retries. Do not attempt the reverse comparison or find prospective one-hand/off-hand sets in the bags.
+Pawn removed the global both-weapon-types option and suppresses cross-handedness native upgrades. Use PawnGetSingleValueFromItem's second (unenchanted) return rather than implementing stat calculations. For a 2H candidate and an equipped 1H, sum the currently equipped main-hand and off-hand scores (empty off-hand = zero); compare strictly greater. Evaluate each visible scale and consult PawnGetShowUpgradesForWeapons(name, 2). Check required level before scoring and reject zero-score/unusable candidates. Missing metadata/scores defer; the existing bounded scans handle retries. This original version only supported the forward comparison; v0.2.5 adds the reverse direction.
 
 PawnSpecIconsAPI.version = 1; GetCrossWeaponUpgrades(link) returns a fresh scale result array (empty = definite no; nil = pending). RegisterForUpdates(callback) subscribes to changes in the per-character crossWeapons setting. Normal Pawn refreshes and equipment changes are still handled by each consumer. The comparison is on by default, independent of overlay visibility. No changes to Pawn's arrow, tooltips, configuration or data.
 
@@ -70,6 +70,14 @@ Live test: with 1H/shield equipped, compare the candidate 2H's raw weight scores
 Live feedback confirmed companion 2H spec markers appear but lacked the up arrow. Keep native eligibility in the result array as companionArrow only when Pawn’s arrow predicate was false and an independent upgrade was found. Bags.lua renders a separate non-interactive texture, reading the native UpgradeIcon atlas/texture and geometry where present; otherwise use the stock bags-greenarrow atlas at the top-left. Native visibility is checked on cache hits and while retained results are pending. Never write to the stock arrow, and reuse the companion texture with unchanged layout. The integration API remains version 1, so LootAdvisor does not need updating.
 
 Live check: compare an ordinary native upgrade with a 2H companion-only upgrade, verify both have a single green arrow, then move, equip or remove the item and toggle /psi weapons off/on. Confirm no duplicate icons or flicker.
+
+## v0.2.5 reverse weapon sets
+
+With a 2H main-hand equipped, classify a candidate as 1H/main-hand or shield/held-off-hand. For each visible scale that permits 1H upgrades (PawnGetShowUpgradesForWeapons(name, 1)), compare the candidate's positive unenchanted score plus the highest-scoring opposite-role eligible carried item against the equipped 2H score. An off-hand requires a positive-score main-hand; a main-hand can qualify alone. Strictly greater means upgrade. This evaluates each candidate, so both members of a better pair receive the scale marker and companion arrow. No prospective dual-wield sets or bank partners are included.
+
+Use carried container indices 0..NUM_BAG_SLOTS (4 fallback). Read item links and level requirements from the client; incomplete eligible partner metadata or scores defer instead of encouraging disposal. Cache a complete bag snapshot and best partner values per scale/role. Explicitly invalidate on bag content or item-data events; return a bagDependent flag on reverse results including confirmed negatives, so stationary slots re-evaluate when a partner is removed/received. Native positive results and ordinary slot caches remain unaffected by mere bag moves. Clear pair cache on gear, level, Pawn refresh and explicit configuration changes. Existing version-1 public API returns the same array semantics and LootAdvisor 0.1.4 already consumes it and invalidates on BAG_UPDATE_DELAYED.
+
+Live check: equip a two-handed axe for Enhancement while carrying a one-handed healing weapon and shield (can be in separate bags). Enable Restoration as a visible scale that permits 1H upgrades. The two items should show the Restoration icon and green arrow, with no LootAdvisor disposal markers if the pair beats the axe for that scale. Remove the shield and recheck the stationary main-hand. Switch back to the 1H/shield and verify the forward comparison continues working. Verify no flicker or client errors.
 
 ## Follow-up
 

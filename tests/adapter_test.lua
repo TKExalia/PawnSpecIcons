@@ -1,7 +1,7 @@
 local addon = {}
 assert(loadfile("PawnSpecIcons.lua"))("PawnSpecIcons", addon)
 assert(loadfile("Icons.lua"))("PawnSpecIcons", addon)
-assert(addon.version == "0.2.4")
+assert(addon.version == "0.2.5")
 local result, reason = addon.GetScaleUpgrades(nil)
 assert(result == nil and reason == "invalid-item")
 result, reason = addon.GetScaleUpgrades("item:1")
@@ -133,4 +133,88 @@ addon.Command("weapons on");assert(#addon.Evaluate("staff")==1 and notifications
 addon.Command("off")
 assert(#PawnSpecIconsAPI.GetCrossWeaponUpgrades("staff")==1)
 addon.Command("on")
-print("PawnSpecIcons adapter, marker and cross-weapon tests passed")
+-- Reverse comparison: equipped Enhancement 2H; Restoration's 1H + shield
+-- must both be protected, even if neither is individually better than the axe.
+equipment[16]="axe";equipment[17]=nil
+types.axe="INVTYPE_2HWEAPON"
+types.mace="INVTYPE_WEAPONMAINHAND"
+types.healShield="INVTYPE_SHIELD"
+types.frill="INVTYPE_HOLDABLE"
+types.weak="INVTYPE_WEAPON"
+types.weakShield="INVTYPE_SHIELD"
+types.dualOff="INVTYPE_WEAPONOFFHAND"
+types.highMace="INVTYPE_WEAPON"
+local bagSlots={[0]={"mace","weak","frill","dualOff","highMace"},[4]={"healShield","weakShield"}}
+local missingLink, missingInfo
+NUM_BAG_SLOTS=4
+local slotReads=0
+C_Container={
+    GetContainerNumSlots=function(bag)
+        assert(bag>=0 and bag<=4,"bank and reagent bag excluded")
+        return #(bagSlots[bag] or {})
+    end,
+    GetContainerItemInfo=function(bag,slot)
+        slotReads=slotReads+1
+        local link=(bagSlots[bag] or {})[slot]
+        if link==missingLink then return {stackCount=1,itemID=link} end
+        if link then return {stackCount=1,hyperlink=link} end
+    end
+}
+function GetItemInfoInstant(link) return 1,nil,nil,types[link] or "INVTYPE_HEAD" end
+function GetItemInfo(link)
+    local need=link=="highMace" and 50 or 20
+    if link==missingInfo then need=nil end
+    return "Gear",nil,2,30,need
+end
+function PawnGetAllScalesEx()
+    return {
+        {Name="Restoration",LocalizedName="Restoration",IsVisible=true},
+        {Name="Enhancement",LocalizedName="Enhancement",IsVisible=true},
+        {Name="Hidden",IsVisible=false}
+    }
+end
+local allowResto=true
+function PawnGetShowUpgradesForWeapons(name,weaponSet)
+    assert(weaponSet==1 and name~="Hidden")
+    return name~="Restoration" or allowResto
+end
+local resto={axe=65,mace=48,healShield=30,frill=17,weak=5,weakShield=5,dualOff=99,highMace=999}
+local enhance={axe=120,mace=30,healShield=15,frill=0,weak=5,weakShield=5,dualOff=99,highMace=999}
+function PawnGetSingleValueFromItem(item,scale)
+    if item.Link==failedScore then return 999,nil end
+    return 999,(scale=="Restoration" and resto or enhance)[item.Link]
+end
+addon.InvalidatePairInventory()
+result=addon.Evaluate("mace")
+assert(result.bagDependent and #result==1 and result[1].name=="Restoration")
+assert(result.companionArrow and math.abs(result[1].percent-(78-65)/65)<0.00001)
+local reads=slotReads
+result=PawnSpecIconsAPI.GetCrossWeaponUpgrades("healShield")
+assert(result.bagDependent and #result==1 and result[1].name=="Restoration")
+assert(slotReads==reads,"complete bag snapshot should be shared")
+assert(#addon.Evaluate("weak")==0 and #addon.Evaluate("weakShield")==0)
+assert(#addon.Evaluate("frill")==0,"tie is not an upgrade")
+assert(#addon.Evaluate("highMace")==0 and #addon.Evaluate("dualOff")==0)
+-- Removing a partner changes the result of an unchanged item's hyperlink.
+bagSlots[4]={"weakShield"};addon.InvalidatePairInventory()
+assert(#addon.Evaluate("mace")==0)
+bagSlots[4]={"healShield"};addon.InvalidatePairInventory()
+assert(#addon.Evaluate("mace")==1)
+bagSlots[0]={"weak","highMace"};addon.InvalidatePairInventory()
+assert(#addon.Evaluate("healShield")==0,"over-level partner must not qualify")
+bagSlots[0]={};addon.InvalidatePairInventory()
+assert(#addon.Evaluate("healShield")==0,"shield cannot be used alone")
+bagSlots[0]={"mace"};addon.InvalidatePairInventory()
+allowResto=false;assert(#addon.Evaluate("mace")==0 and #addon.Evaluate("healShield")==0)
+allowResto=true;addon.InvalidatePairInventory()
+missingLink="healShield";assert(addon.Evaluate("mace")==nil)
+missingLink=nil;assert(#addon.Evaluate("mace")==1)
+missingInfo="healShield";addon.InvalidatePairInventory();assert(addon.Evaluate("mace")==nil)
+missingInfo=nil;missing="healShield";assert(addon.Evaluate("mace")==nil)
+missing=nil;failedScore="healShield";assert(addon.Evaluate("mace")==nil)
+failedScore=nil;assert(#addon.Evaluate("mace")==1)
+bagSlots[4]={};resto.mace=70;addon.InvalidatePairInventory()
+assert(#addon.Evaluate("mace")==1,"main-hand may replace a 2H alone")
+addon.Command("weapons off");assert(#addon.Evaluate("mace")==0)
+addon.Command("weapons on")
+print("PawnSpecIcons adapter, marker and bidirectional cross-weapon tests passed")

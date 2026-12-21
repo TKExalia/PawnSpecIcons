@@ -286,4 +286,30 @@ mode="cross";refresh();assert(shown(a) and arrow.shown)
 set(0,1,nil);fire("BAG_UPDATE_DELAYED");flush();assert(not shown(a))
 addon.Command("off");flush();assert(not shown(b))
 addon.Command("on");flush();assert(shown(b))
-print("PawnSpecIcons bag lifecycle and companion arrow tests passed")
+-- Reverse set comparisons have cross-slot dependencies. A bag update
+-- invalidates both confirmed positive and negative pair results for a
+-- stationary item, without globally invalidating native Pawn results.
+local previousEvaluate=addon.Evaluate
+local partnerPresent=false
+local pairCalls=0
+function addon.Evaluate(link)
+    if link=="pairMain" then
+        pairCalls=pairCalls+1
+        if partnerPresent then return {{name="Restoration",label="Restoration"},bagDependent=true,companionArrow=true} end
+        return {bagDependent=true}
+    end
+    return previousEvaluate(link)
+end
+set(0,1,"pairMain")
+fire("BAG_UPDATE_DELAYED");flush();assert(not shown(a))
+local prior=pairCalls
+partnerPresent=true
+set(0,4,"shield")
+fire("BAG_UPDATE_DELAYED");flush()
+assert(shown(a) and arrowFor(a).shown and pairCalls==prior+1)
+partnerPresent=false
+set(0,4,nil)
+fire("BAG_UPDATE_DELAYED");flush();assert(not shown(a))
+partnerPresent=true
+fire("ITEM_DATA_LOAD_RESULT");flush();assert(shown(a))
+print("PawnSpecIcons bag lifecycle, companion arrow and cross-slot dependency tests passed")
