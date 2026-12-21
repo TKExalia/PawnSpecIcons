@@ -71,6 +71,7 @@ function PawnShouldItemLinkHaveUpgradeArrow(link, checkLevel)
     if eligibility[link] == "pending" then return nil end
     return eligibility[link] ~= false
 end
+function GetItemInfoInstant() return 1, nil, nil, "INVTYPE_HEAD" end
 function PawnCanItemHaveStats() return true end
 function PawnGetItemData(link) return {Link=link} end
 function PawnIsItemAnUpgrade(item)

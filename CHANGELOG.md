@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3 — 2026-12-21
+
+- Optionally identify two-handed upgrades against the currently equipped one-hand and off-hand combination, using the sum of their unenchanted Pawn scores for each visible scale. Enabled per character by default; /psi weapons on/off.
+- Respect Pawn’s per-scale two-handed restrictions, level eligibility and positive candidate scores; missing data defers evaluation. Native Pawn remains unchanged.
+- Expose a versioned read-only comparison API and settings-change notifications for LootAdvisor.
+- Regression coverage for comparisons, exclusions, empty/off-hand slots, incomplete scoring and toggle notifications. Live testing pending.
+
 ## 0.2.2
 
 - Fix markers disappearing and reappearing during ordinary Pawn refreshes: retain confirmed indicators while the same item is re-evaluated.

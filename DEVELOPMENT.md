@@ -4,7 +4,7 @@
 
 - Default branch: `main`. Use small, descriptive commits and update CHANGELOG.md as behavior changes.
 - Keep the manifest, runtime version and changelog coordinated.
-- Never commit Pawn's source, assets or modified versions. Do not duplicate its scoring, slot comparisons or scale visibility rules.
+- Never commit Pawn's source, assets or modified versions. Use its scoring and scale visibility APIs; the explicitly requested alternate 2H versus equipped 1H/off-hand comparison is independent.
 - Prefer secure post-hooks, private addon state and independent non-interactive visual regions.
 
 ## Integration reference
@@ -50,12 +50,20 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 
 ### Live test checklist
 
-1. Confirm `/psi status` shows version 0.2.2, Pawn ready, default bags.
+1. Confirm `/psi status` shows version 0.2.3, Pawn ready, default bags.
 2. Open bags containing a known Pawn upgrade; check green arrow and marker against the tooltip.
 3. Enable two Pawn scales and verify that an item upgrading both shows two markers.
 4. Move items between slots, change gear and change selected Pawn scales.
 5. Test `/psi list`, `/psi label`, `/psi reset`, on/off, and reload.
 6. Report screenshots and any Lua errors. Confirm no clicks are intercepted or native stack counts obscured.
+
+## v0.2.3 compatibility extension
+
+Pawn removed the global both-weapon-types option and suppresses cross-handedness native upgrades. Use PawnGetSingleValueFromItem's second (unenchanted) return rather than implementing stat calculations. For a 2H candidate and an equipped 1H, sum the currently equipped main-hand and off-hand scores (empty off-hand = zero); compare strictly greater. Evaluate each visible scale and consult PawnGetShowUpgradesForWeapons(name, 2). Check required level before scoring and reject zero-score/unusable candidates. Missing metadata/scores defer; the existing bounded scans handle retries. Do not attempt the reverse comparison or find prospective one-hand/off-hand sets in the bags.
+
+PawnSpecIconsAPI.version = 1; GetCrossWeaponUpgrades(link) returns a fresh scale result array (empty = definite no; nil = pending). RegisterForUpdates(callback) subscribes to changes in the per-character crossWeapons setting. Normal Pawn refreshes and equipment changes are still handled by each consumer. The comparison is on by default, independent of overlay visibility. No changes to Pawn's arrow, tooltips, configuration or data.
+
+Live test: with 1H/shield equipped, compare the candidate 2H's raw weight scores against both equipped items for a visible scale allowing 2H. A higher combined value displays the companion spec icon even without the Pawn arrow. Check a weaker two-hander, switch weapons, toggle /psi weapons off/on, and confirm both PawnSpecIcons and LootAdvisor 0.1.4 update. Verify /psi status and screenshot before treating this as client-validated.
 
 ## Follow-up
 

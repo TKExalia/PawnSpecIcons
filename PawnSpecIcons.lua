@@ -1,5 +1,5 @@
 local _, addon = ...
-addon.version = "0.2.2"
+addon.version = "0.2.3"
 
 function addon.IsReady()
     return type(PawnIsReady) == "function" and PawnIsReady()
@@ -34,6 +34,111 @@ function addon.GetScaleUpgrades(link)
     return result
 end
 
+-- Compare a two-hander against the equipped one-hand/off-hand combination.
+-- Keep Pawn's own scoring and per-scale weapon restrictions. This is an
+-- independent comparison, not a patch of Pawn's upgrade decision.
+local function equipType(link)
+    local get = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+    if type(get) ~= "function" then return nil end
+    local _, _, _, equip = get(link)
+    return equip
+end
+
+local function score(item, name)
+    local _, value = PawnGetSingleValueFromItem(item, name)
+    if type(value) == "number" and value == value and math.abs(value) < math.huge then
+        return value
+    end
+end
+
+local function crossWeaponUpgrades(link)
+    if not addon.GetSettings().crossWeapons then return {} end
+    if not addon.IsReady() then return nil, "pawn-not-ready" end
+    local equip = equipType(link)
+    if equip == nil then return nil, "item-data-unavailable" end
+    if equip ~= "INVTYPE_2HWEAPON" then return {} end
+    if type(GetInventoryItemLink) ~= "function" then return nil, "inventory-api-unavailable" end
+    local mainLink = GetInventoryItemLink("player", 16)
+    if not mainLink then return {} end
+    local mainType = equipType(mainLink)
+    if mainType == nil then return nil, "item-data-unavailable" end
+    if mainType ~= "INVTYPE_WEAPON" and mainType ~= "INVTYPE_WEAPONMAINHAND" then return {} end
+
+    local info = C_Item and C_Item.GetItemInfo or GetItemInfo
+    if type(info) ~= "function" or type(UnitLevel) ~= "function"
+        or type(PawnGetItemData) ~= "function"
+        or type(PawnGetAllScalesEx) ~= "function"
+        or type(PawnGetShowUpgradesForWeapons) ~= "function"
+        or type(PawnGetSingleValueFromItem) ~= "function" then
+        return nil, "cross-weapon-api-unavailable"
+    end
+    local _, _, _, _, required = info(link)
+    local level = UnitLevel("player")
+    if type(required) ~= "number" or type(level) ~= "number" then return nil, "item-data-unavailable" end
+    if required > level then return {} end
+
+    local scales = PawnGetAllScalesEx()
+    if type(scales) ~= "table" then return nil, "scales-unavailable" end
+    local candidate, main = PawnGetItemData(link), PawnGetItemData(mainLink)
+    local offLink = GetInventoryItemLink("player", 17)
+    local off = offLink and PawnGetItemData(offLink)
+    if not candidate or not candidate.Link or not main or not main.Link
+        or (offLink and (not off or not off.Link)) then return nil, "item-data-unavailable" end
+
+    local result, seen = {}, {}
+    for _, scale in ipairs(scales) do
+        local name = scale.Name
+        if scale.IsVisible and type(name) == "string" and not seen[name] then
+            seen[name] = true
+            local allowed = PawnGetShowUpgradesForWeapons(name, 2)
+            if allowed == nil then return nil, "scale-unavailable" end
+            if allowed then
+                local proposed = score(candidate, name)
+                if proposed == nil then return nil, "score-unavailable" end
+                -- Unusable or zero-value weapons cannot be upgrades.
+                if proposed > 0 then
+                    local left = score(main, name)
+                    local right = 0
+                    if offLink then right = score(off, name) end
+                    if left == nil or right == nil then return nil, "score-unavailable" end
+                    local current = left + right
+                    if proposed > current then
+                        result[#result + 1] = {
+                            name = name,
+                            label = scale.LocalizedName or name,
+                            percent = current > 0 and (proposed - current) / current or nil,
+                            crossWeapon = true,
+                        }
+                    end
+                end
+            end
+        end
+    end
+    return result
+end
+
+-- Public integration returns {} for a definite negative and nil for pending.
+-- It intentionally remains available when only the visual overlays are off.
+function addon.GetCrossWeaponUpgrades(link)
+    if type(link) ~= "string" or link == "" then return nil, "invalid-item" end
+    local ok, result, reason = pcall(crossWeaponUpgrades, link)
+    if not ok then return nil, "cross-weapon-evaluation-failed" end
+    return result, reason
+end
+
+local callbacks = {}
+function addon.NotifyCrossWeaponChange()
+    for callback in pairs(callbacks) do pcall(callback) end
+end
+
+PawnSpecIconsAPI = {
+    version = 1,
+    GetCrossWeaponUpgrades = addon.GetCrossWeaponUpgrades,
+    RegisterForUpdates = function(callback)
+        if type(callback) == "function" then callbacks[callback] = true end
+    end,
+}
+
 -- Use Pawn's own arrow eligibility first (including level requirements).
 function addon.Evaluate(link)
     if not addon.IsReady() or type(PawnShouldItemLinkHaveUpgradeArrow) ~= "function" then
@@ -41,6 +146,9 @@ function addon.Evaluate(link)
     end
     local eligible = PawnShouldItemLinkHaveUpgradeArrow(link, true)
     if eligible == nil then return nil, "pending" end
-    if not eligible then return {} end
-    return addon.GetScaleUpgrades(link)
+    if eligible then
+        local upgrades, reason = addon.GetScaleUpgrades(link)
+        if not upgrades or #upgrades > 0 then return upgrades, reason end
+    end
+    return addon.GetCrossWeaponUpgrades(link)
 end

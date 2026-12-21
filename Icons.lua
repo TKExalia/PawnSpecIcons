@@ -39,6 +39,7 @@ function addon.GetSettings()
     local size = tonumber(PawnSpecIconsDB.size)
     if not size or size < 30 or size > 48 then size = 46 end
     PawnSpecIconsDB.size = size
+    if type(PawnSpecIconsDB.crossWeapons) ~= "boolean" then PawnSpecIconsDB.crossWeapons = true end
     return PawnSpecIconsDB
 end
 
@@ -131,6 +132,14 @@ function addon.Command(input)
         settings.disabled = command == "off"
         addon.Invalidate()
         message(settings.disabled and "disabled" or "enabled")
+    elseif command == "weapons" then
+        if rest ~= "on" and rest ~= "off" then
+            message("Two-handed comparison: " .. (settings.crossWeapons and "on" or "off") .. ". Use /psi weapons on or off."); return
+        end
+        settings.crossWeapons = rest == "on"
+        addon.Invalidate()
+        addon.NotifyCrossWeaponChange()
+        message("Two-handed comparison: " .. rest)
     elseif command == "size" then
         local size = tonumber(rest)
         if not size or size < 30 or size > 48 then
@@ -167,8 +176,9 @@ function addon.Command(input)
     elseif command == "status" then
         message(addon.version .. " | Pawn " .. (addon.IsReady() and "ready" or "not ready")
             .. " | " .. (settings.disabled and "disabled" or "enabled")
+            .. " | 2H comparison " .. (settings.crossWeapons and "on" or "off")
             .. " | " .. (PawnIsAThirdPartyBagRegistered and "third-party bags detected (unsupported)" or "default bags"))
     else
-        message("/psi list | icon <number> <spec or texture ID> | label <number> <1–3 characters> | reset <number> | size 30–48 | on | off | status")
+        message("/psi list | icon <number> <spec or texture ID> | label <number> <1–3 characters> | reset <number> | size 30–48 | weapons on/off | on | off | status")
     end
 end
