@@ -50,7 +50,7 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 
 ### Live test checklist
 
-1. Confirm `/psi status` shows version 0.2.5, Pawn ready, default bags.
+1. Confirm `/psi status` shows version 0.2.6, Pawn ready, default bags.
 2. Open bags containing a known Pawn upgrade; check green arrow and marker against the tooltip.
 3. Enable two Pawn scales and verify that an item upgrading both shows two markers.
 4. Move items between slots, change gear and change selected Pawn scales.
@@ -78,6 +78,14 @@ With a 2H main-hand equipped, classify a candidate as 1H/main-hand or shield/hel
 Use carried container indices 0..NUM_BAG_SLOTS (4 fallback). Read item links and level requirements from the client; incomplete eligible partner metadata or scores defer instead of encouraging disposal. Cache a complete bag snapshot and best partner values per scale/role. Explicitly invalidate on bag content or item-data events; return a bagDependent flag on reverse results including confirmed negatives, so stationary slots re-evaluate when a partner is removed/received. Native positive results and ordinary slot caches remain unaffected by mere bag moves. Clear pair cache on gear, level, Pawn refresh and explicit configuration changes. Existing version-1 public API returns the same array semantics and LootAdvisor 0.1.4 already consumes it and invalidates on BAG_UPDATE_DELAYED.
 
 Live check: equip a two-handed axe for Enhancement while carrying a one-handed healing weapon and shield (can be in separate bags). Enable Restoration as a visible scale that permits 1H upgrades. The two items should show the Restoration icon and green arrow, with no LootAdvisor disposal markers if the pair beats the axe for that scale. Remove the shield and recheck the stationary main-hand. Switch back to the 1H/shield and verify the forward comparison continues working. Verify no flicker or client errors.
+
+## v0.2.6 weapon policy and alternate sets
+
+Live feedback showed a two-hander marked for Protection while a sword/shield was equipped. Pawn's stock Classic/Forever templates set Holy and Protection to hide 2H upgrades and Retribution to hide 1H upgrades; custom/imported scales may lack these exclusions. Apply the same preferences only to unambiguously recognized Paladin scales (provider class/spec metadata preferred, otherwise whole-word spec name/alias on Paladin). Never override a native Pawn exclusion. Other classes default to Pawn's policy. Per-character exact-scale weaponStyles settings support auto, pawn, 1h or 2h; /psi list reports the effective style. Notify LootAdvisor subscribers and invalidate companion caches upon changes.
+
+When the equipped weapon configuration is excluded by effective policy, do not use its raw score as a baseline. Select the highest positive-scoring eligible carried item(s) per valid role for each visible scale: best 2H, or best 1H and best positive shield/frill when a positive main-hand exists. Ties protect all tied choices. Do not mark inferior alternatives simply because the current configuration is invalid. These results have no numerical percent, and both positive and negative results depend on bag contents. Keep original comparison when both configurations are permitted. The existing version-1 API remains compatible with LootAdvisor 0.1.4.
+
+Live check: sword/shield equipped on Paladin with Holy, Protection and Retribution scales visible (including imported scales), inspect a 2H that formerly showed Protection; only Ret may qualify. Equip 2H and verify best Holy/Prot 1H and off-hands remain protected. Confirm /psi list reports 1h, 1h, 2h for those recognized scales. If names cannot be inferred, set the specific scale's weaponstyle explicitly. Pawn's own native comparator is unchanged.
 
 ## Follow-up
 

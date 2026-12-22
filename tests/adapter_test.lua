@@ -1,7 +1,7 @@
 local addon = {}
 assert(loadfile("PawnSpecIcons.lua"))("PawnSpecIcons", addon)
 assert(loadfile("Icons.lua"))("PawnSpecIcons", addon)
-assert(addon.version == "0.2.5")
+assert(addon.version == "0.2.6")
 local result, reason = addon.GetScaleUpgrades(nil)
 assert(result == nil and reason == "invalid-item")
 result, reason = addon.GetScaleUpgrades("item:1")
@@ -89,8 +89,8 @@ function PawnGetAllScalesEx() return {
     {Name="Arms",IsVisible=true},
 } end
 function PawnGetShowUpgradesForWeapons(name, weaponSet)
-    assert(weaponSet==2 and name~="Hidden")
-    return name~="Protection" and allowed
+    assert((weaponSet==1 or weaponSet==2) and name~="Hidden")
+    return weaponSet==1 or (name~="Protection" and allowed)
 end
 local scores={main=50,shield=35,staff=100,unusable=0,late=100,two=100}
 function PawnGetSingleValueFromItem(item, scale)
@@ -175,8 +175,8 @@ function PawnGetAllScalesEx()
 end
 local allowResto=true
 function PawnGetShowUpgradesForWeapons(name,weaponSet)
-    assert(weaponSet==1 and name~="Hidden")
-    return name~="Restoration" or allowResto
+    assert((weaponSet==1 or weaponSet==2) and name~="Hidden")
+    return weaponSet==2 or name~="Restoration" or allowResto
 end
 local resto={axe=65,mace=48,healShield=30,frill=17,weak=5,weakShield=5,dualOff=99,highMace=999}
 local enhance={axe=120,mace=30,healShield=15,frill=0,weak=5,weakShield=5,dualOff=99,highMace=999}
@@ -217,4 +217,82 @@ bagSlots[4]={};resto.mace=70;addon.InvalidatePairInventory()
 assert(#addon.Evaluate("mace")==1,"main-hand may replace a 2H alone")
 addon.Command("weapons off");assert(#addon.Evaluate("mace")==0)
 addon.Command("weapons on")
-print("PawnSpecIcons adapter, marker and bidirectional cross-weapon tests passed")
+-- Paladin defaults explicitly disallow 2H on Holy and Protection.
+-- A Ret axe's raw score must not suppress the best compatible alternate sets.
+local holy={axe=200,mace=48,healShield=30,weak=10,weakShield=5,frill=10,staff=100,late=70}
+local prot={axe=300,mace=12,healShield=10,weak=50,weakShield=60,frill=1,staff=150,late=80}
+local ret={axe=200,mace=500,healShield=30,weak=50,weakShield=2,frill=1,staff=115,late=80}
+function PawnGetAllScalesEx()
+    return {{Name="Holy",IsVisible=true},{Name="Protection",IsVisible=true},{Name="Retribution",IsVisible=true}}
+end
+function PawnGetShowUpgradesForWeapons(name,set)
+    return (name=="Retribution" and set==2) or (name~="Retribution" and set==1)
+end
+function PawnGetSingleValueFromItem(item,scale)
+    return 999,({Holy=holy,Protection=prot,Retribution=ret})[scale][item.Link]
+end
+bagSlots[0]={"mace","weak","frill"};bagSlots[4]={"healShield","weakShield"}
+addon.InvalidatePairInventory()
+result=addon.Evaluate("mace")
+assert(#result==1 and result[1].name=="Holy" and result[1].alternateSet and result[1].percent==nil)
+result=addon.Evaluate("healShield")
+assert(#result==1 and result[1].name=="Holy")
+result=addon.Evaluate("weak")
+assert(#result==1 and result[1].name=="Protection")
+result=addon.Evaluate("weakShield")
+assert(#result==1 and result[1].name=="Protection")
+assert(#addon.Evaluate("frill")==0,"inferior off-hand should not be protected")
+-- Each scale's strongest valid weapon set can differ. If a better healing
+-- main-hand is later acquired, the former best stationarily loses protection.
+holy.weak=70;addon.InvalidatePairInventory()
+assert(#addon.Evaluate("mace")==0)
+result=addon.Evaluate("weak")
+assert(#result==2)
+-- Symmetric case: Ret's preferred 2H must not compete against a disallowed
+-- 1H/shield's raw score; only the best carried 2H qualifies.
+equipment[16]="mace";equipment[17]="healShield"
+bagSlots[0]={"staff","late"};bagSlots[4]={}
+addon.InvalidatePairInventory()
+result=addon.Evaluate("staff")
+assert(#result==1 and result[1].name=="Retribution" and result.bagDependent)
+result=addon.Evaluate("late")
+assert(#result==0 and result.bagDependent)
+bagSlots[0]={"late"};addon.InvalidatePairInventory()
+assert(#addon.Evaluate("late")==1)
+-- Imported Paladin scales may leave both sets allowed in Pawn. Auto style
+-- restricts recognized Prot/Holy scales and allows Ret, in both directions.
+function UnitClass() return "Paladin","PALADIN",2 end
+PawnCommon.Scales = {Holy={ClassID=2,SpecID=1},Retribution={ClassID=2,SpecID=3}}
+function PawnGetShowUpgradesForWeapons() return true end
+assert(addon.GetWeaponStyle("Holy","Any label")=="1h")
+assert(addon.GetWeaponStyle("Protection","Protection PvE")=="1h")
+assert(addon.GetWeaponStyle("My build","Prot paladin")=="1h")
+assert(addon.GetWeaponStyle("My build","Holy Ret mix")=="pawn")
+assert(addon.GetWeaponStyle("Retribution","DPS")=="2h")
+bagSlots[0]={"staff","late"}
+addon.InvalidatePairInventory()
+result=addon.Evaluate("staff")
+assert(#result==1 and result[1].name=="Retribution","2H incorrectly marked Holy/Prot")
+assert(#addon.Evaluate("late")==0)
+-- Explicit override is visible and reversible, and emits update events
+-- consumed by LootAdvisor as well as invalidating companion results.
+local previousNotifications=notifications
+addon.Command("weaponstyle 2 pawn") -- sorted: Holy, Protection, Retribution
+assert(addon.GetWeaponStyle("Protection","Protection")=="pawn")
+result=addon.Evaluate("staff")
+assert(#result==2 and result[1].name=="Protection" and result[2].name=="Retribution")
+assert(notifications==previousNotifications+1)
+addon.Command("weaponstyle 2 auto")
+assert(addon.GetWeaponStyle("Protection","Protection")=="1h")
+assert(#addon.Evaluate("staff")==1)
+addon.Command("weaponstyle 3 1h")
+assert(#addon.Evaluate("staff")==0)
+addon.Command("weaponstyle 3 auto")
+assert(#addon.Evaluate("staff")==1)
+-- Do not infer Paladin preferences for other classes; retain explicit Pawn restrictions.
+function UnitClass() return "Warrior","WARRIOR",1 end
+assert(addon.GetWeaponStyle("Protection","Protection")=="pawn")
+function UnitClass() return "Paladin","PALADIN",2 end
+function PawnGetShowUpgradesForWeapons(name,set) return name~="Retribution" or set~=2 end
+assert(#addon.Evaluate("staff")==0)
+print("PawnSpecIcons adapter, alternate spec set and weapon policy tests passed")

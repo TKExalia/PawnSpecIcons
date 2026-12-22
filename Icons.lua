@@ -36,6 +36,7 @@ end
 function addon.GetSettings()
     if type(PawnSpecIconsDB) ~= "table" then PawnSpecIconsDB = {} end
     if type(PawnSpecIconsDB.scales) ~= "table" then PawnSpecIconsDB.scales = {} end
+    if type(PawnSpecIconsDB.weaponStyles) ~= "table" then PawnSpecIconsDB.weaponStyles = {} end
     local size = tonumber(PawnSpecIconsDB.size)
     if not size or size < 30 or size > 48 then size = 46 end
     PawnSpecIconsDB.size = size
@@ -59,6 +60,41 @@ local function currentClass()
         local _, _, classID = UnitClass("player")
         return classID
     end
+end
+
+-- Imported/custom Paladin scales sometimes lack Pawn's stock handedness
+-- preferences. Mirror the stock Holy/Prot (1H) and Ret (2H) defaults when
+-- the spec is known unambiguously. Other classes keep Pawn's policy.
+local paladinSpecs = {holy=1, protection=2, prot=2, retribution=3, ret=3}
+function addon.GetWeaponStyle(name, label)
+    local explicit = addon.GetSettings().weaponStyles[name]
+    if explicit == "1h" or explicit == "2h" or explicit == "pawn" then return explicit end
+    local metadata = PawnCommon and PawnCommon.Scales and PawnCommon.Scales[name]
+    local classID = metadata and metadata.ClassID or currentClass()
+    if classID ~= 2 then return "pawn" end
+    local specID = metadata and metadata.ClassID == 2 and metadata.SpecID
+    if not specID then
+        for word in ((label or "") .. " " .. name):lower():gmatch("[%w]+") do
+            local found = paladinSpecs[word]
+            if found then
+                if specID and specID ~= found then return "pawn" end
+                specID = found
+            end
+        end
+    end
+    if specID == 1 or specID == 2 then return "1h" end
+    if specID == 3 then return "2h" end
+    return "pawn"
+end
+
+function addon.AllowsWeaponSet(name, label, weaponSet)
+    local style = addon.GetWeaponStyle(name, label)
+    if (style == "1h" and weaponSet == 2) or (style == "2h" and weaponSet == 1) then
+        return false
+    end
+    -- Companion policies may further restrict but never override an
+    -- explicit exclusion in the installed Pawn scale.
+    return PawnGetShowUpgradesForWeapons(name, weaponSet)
 end
 
 local function inferSpec(label, classID)
@@ -140,6 +176,16 @@ function addon.Command(input)
         addon.Invalidate()
         addon.NotifyCrossWeaponChange()
         message("Cross-weapon comparison: " .. rest)
+    elseif command == "weaponstyle" then
+        local number, value = rest:match("^(%d+)%s*(.-)$")
+        local scale = number and addon.GetScales()[tonumber(number)]
+        if not scale or (value ~= "auto" and value ~= "pawn" and value ~= "1h" and value ~= "2h") then
+            message("Use /psi list, then /psi weaponstyle <number> auto|pawn|1h|2h."); return
+        end
+        settings.weaponStyles[scale.name] = value ~= "auto" and value or nil
+        addon.Invalidate()
+        addon.NotifyCrossWeaponChange()
+        message(scale.label .. " cross-weapon style: " .. addon.GetWeaponStyle(scale.name, scale.label))
     elseif command == "size" then
         local size = tonumber(rest)
         if not size or size < 30 or size > 48 then
@@ -153,7 +199,7 @@ function addon.Command(input)
         if #list == 0 then message("No visible Pawn scales found.") end
         for i, scale in ipairs(list) do
             local marker = addon.DescribeScale(scale)
-            message(i .. ". " .. scale.label .. " [" .. (marker.label or tostring(marker.texture)) .. "]")
+            message(i .. ". " .. scale.label .. " [" .. (marker.label or tostring(marker.texture)) .. "] | weapons: " .. addon.GetWeaponStyle(scale.name, scale.label))
         end
     elseif command == "icon" or command == "label" or command == "reset" then
         local number, value = rest:match("^(%d+)%s*(.-)$")
@@ -179,6 +225,6 @@ function addon.Command(input)
             .. " | Weapon comparison " .. (settings.crossWeapons and "on" or "off")
             .. " | " .. (PawnIsAThirdPartyBagRegistered and "third-party bags detected (unsupported)" or "default bags"))
     else
-        message("/psi list | icon <number> <spec or texture ID> | label <number> <1–3 characters> | reset <number> | size 30–48 | weapons on/off | on | off | status")
+        message("/psi list | icon <number> <spec or texture ID> | label <number> <1–3 characters> | reset <number> | size 30–48 | weapons on/off | weaponstyle <number> auto/pawn/1h/2h | on | off | status")
     end
 end

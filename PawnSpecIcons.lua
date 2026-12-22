@@ -1,5 +1,5 @@
 local _, addon = ...
-addon.version = "0.2.5"
+addon.version = "0.2.6"
 
 function addon.IsReady()
     return type(PawnIsReady) == "function" and PawnIsReady()
@@ -70,7 +70,7 @@ local function bagInventory(info, level)
     if type(slots) ~= "function" or (type(read) ~= "function" and type(getLink) ~= "function") then
         return nil, "bag-api-unavailable"
     end
-    local snapshot = {main={}, off={}, best={main={},off={}}}
+    local snapshot = {main={}, off={}, two={}, best={main={},off={},two={}}}
     local seen = {}
     for bag = 0, NUM_BAG_SLOTS or 4 do
         local count = slots(bag)
@@ -82,7 +82,7 @@ local function bagInventory(info, level)
             if link or (item and ((item.stackCount or 0) > 0 or item.itemID)) then
                 local equip = equipType(link or item.itemID)
                 if equip == nil then return nil, "bag-data-unavailable" end
-                local kind = role(equip)
+                local kind = role(equip) or (equip == "INVTYPE_2HWEAPON" and "two")
                 if kind then
                     if not link then return nil, "bag-data-unavailable" end
                     if not seen[link] then
@@ -101,10 +101,10 @@ local function bagInventory(info, level)
     return snapshot
 end
 
--- Best compatible partner for this scale. A main-hand may be used alone;
+-- Best compatible carried item of a given role. A main-hand may be used alone;
 -- a shield or held-in-off-hand item needs a positive-scoring main-hand.
 -- Dual-wield replacement sets are not inferred from current talent/proficiency.
-local function bestPartner(kind, name, info, level)
+local function bestCarried(kind, name, info, level)
     local snapshot, reason = bagInventory(info, level)
     if not snapshot then return nil, reason end
     local best = snapshot.best[kind][name]
@@ -165,33 +165,55 @@ local function crossWeaponUpgrades(link)
         local name = scale.Name
         if scale.IsVisible and type(name) == "string" and not seen[name] then
             seen[name] = true
-            local allowed = PawnGetShowUpgradesForWeapons(name, forward and 2 or 1)
+            local allowed = addon.AllowsWeaponSet(name, scale.LocalizedName or name, forward and 2 or 1)
             if allowed == nil then return nil, "scale-unavailable" end
             if allowed then
                 local proposed = score(candidate, name)
                 if proposed == nil then return nil, "score-unavailable" end
                 if proposed > 0 then
-                    local current = score(main, name)
-                    if current == nil then return nil, "score-unavailable" end
-                    local valid = true
-                    if forward then
-                        local right = 0
-                        if offLink then right = score(off, name) end
-                        if right == nil then return nil, "score-unavailable" end
-                        current = current + right
+                    -- The equipped configuration may itself be excluded for
+                    -- this scale (e.g. a Ret 2H while assessing Holy/Prot).
+                    -- Raw points on a disallowed configuration are not a
+                    -- meaningful baseline. Protect only best valid carried
+                    -- items for that scale instead of every random weapon.
+                    local currentAllowed = addon.AllowsWeaponSet(name, scale.LocalizedName or name, forward and 1 or 2)
+                    if currentAllowed == nil then return nil, "scale-unavailable" end
+                    local current, valid, alternateSet = nil, true, not currentAllowed
+                    if alternateSet then
+                        result.bagDependent = true
+                        local kind = forward and "two" or candidateRole
+                        local best, reason = bestCarried(kind, name, info, level)
+                        if best == nil then return nil, reason end
+                        valid = proposed >= best
+                        if valid and candidateRole == "off" then
+                            local partner, why = bestCarried("main", name, info, level)
+                            if partner == nil then return nil, why end
+                            valid = partner > 0
+                        end
                     else
-                        local partner, reason = bestPartner(candidateRole == "main" and "off" or "main", name, info, level)
-                        if partner == nil then return nil, reason end
-                        -- Off-hands cannot replace a 2H without a main-hand.
-                        valid = candidateRole == "main" or partner > 0
-                        proposed = proposed + partner
+                        current = score(main, name)
+                        if current == nil then return nil, "score-unavailable" end
+                        if forward then
+                            local right = 0
+                            if offLink then right = score(off, name) end
+                            if right == nil then return nil, "score-unavailable" end
+                            current = current + right
+                        else
+                            local partner, reason = bestCarried(candidateRole == "main" and "off" or "main", name, info, level)
+                            if partner == nil then return nil, reason end
+                            -- Off-hands cannot replace a 2H without a main-hand.
+                            valid = candidateRole == "main" or partner > 0
+                            proposed = proposed + partner
+                        end
+                        valid = valid and proposed > current
                     end
-                    if valid and proposed > current then
+                    if valid then
                         result[#result + 1] = {
                             name = name,
                             label = scale.LocalizedName or name,
-                            percent = current > 0 and (proposed - current) / current or nil,
+                            percent = current and current > 0 and (proposed - current) / current or nil,
                             crossWeapon = true,
+                            alternateSet = alternateSet,
                         }
                     end
                 end

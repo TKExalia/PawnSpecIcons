@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.6 — 2026-12-22
+
+- Apply Paladin’s normal weapon-style preferences to recognized Holy and Protection (1H + off-hand) and Retribution (2H) scales, including imported scales without the stock restrictions. Never override a Pawn exclusion.
+- Add per-character, per-scale cross-weapon preferences (/psi weaponstyle <number> auto|pawn|1h|2h), and report effective styles in /psi list.
+- If the equipped weapon configuration is excluded for a scale, protect that scale’s best valid carried items rather than comparing against an inappropriate raw equipped score. Keep ties for best alternate gear; avoid protecting every inferior weapon.
+- Preserve ordinary numeric comparisons when both styles are allowed, and invalidate alternate sets when the bag inventory changes.
+- Regression coverage for both directions, custom Paladin scales, explicit preferences and independent Holy/Protection sets. Live testing pending.
+
 ## 0.2.5 — 2026-12-21
 
 - Add reverse cross-weapon comparisons: while a two-handed weapon is equipped, evaluate each one-hand or shield/held-off-hand candidate with its best compatible carried partner for every visible Pawn scale.
