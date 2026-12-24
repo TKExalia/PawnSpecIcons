@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.7 — 2026-12-24
+
+- Show cross-handed weapon upgrade arrows and specialization markers on quest reward choices and fixed rewards, before claiming them.
+- Show cross-weapon percentage improvements (or best alternate set) on the hovered quest reward tooltip. Respect Pawn’s quest advisor and existing scale/weapon policies.
+- Refresh/clear on quest display, inventory and settings changes, quest close and combat; retry unresolved reward data. Add mocked quest UI regression tests. Live testing pending.
+
 ## 0.2.6 — 2026-12-22
 
 - Apply Paladin’s normal weapon-style preferences to recognized Holy and Protection (1H + off-hand) and Retribution (2H) scales, including imported scales without the stock restrictions. Never override a Pawn exclusion.

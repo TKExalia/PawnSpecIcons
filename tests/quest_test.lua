@@ -1,0 +1,109 @@
+local addon = {}
+local timers, globalHooks, eventHandlers, overlays = {}, {}, {}, {}
+local settings = {crossWeapons=true}
+local ready, combat = true, false
+PawnCommon = {ShowQuestUpgradeAdvisor=true}
+function addon.GetSettings() return settings end
+function addon.IsReady() return ready end
+function addon.BuildMarkers(upgrades) return {{texture="resto"}} end
+local decisions = {staff={{label="Restoration",percent=0.25}}, weak={}, pending=false}
+function addon.GetCrossWeaponUpgrades(link)
+    return decisions[link] or nil
+end
+local function widget()
+    local w = {shown=true}
+    function w:Show() self.shown=true end
+    function w:Hide() self.shown=false end
+    function w:IsVisible() return self.shown end
+    function w:GetWidth() return self.width or 37 end
+    function w:GetHeight() return self.height or 37 end
+    function w:SetSize(x,y) self.width,self.height=x,y end
+    function w:SetTexture(t) self.texture=t end
+    function w:SetAtlas(t) self.atlas=t end
+    function w:SetText(t) self.text=t end
+    for _, name in ipairs({"SetPoint","ClearAllPoints","SetAllPoints","SetFrameLevel","EnableMouse","SetColorTexture"}) do w[name]=function() end end
+    return w
+end
+function CreateFrame(kind,name,parent)
+    local f=widget()
+    if parent then
+        overlays[parent]=f
+        function f:CreateTexture() return widget() end
+        f.CreateFontString=f.CreateTexture
+    else
+        function f:RegisterEvent(event) eventHandlers[event]=self end
+        function f:SetScript(_,cb) self.onEvent=cb end
+    end
+    return f
+end
+function hooksecurefunc(target, method, callback)
+    if type(target)=="string" then globalHooks[target]=method else target[method.."Hook"]=callback end
+end
+function InCombatLockdown() return combat end
+function IsLoggedIn() return false end
+C_Timer={After=function(_,cb) timers[#timers+1]=cb end}
+local function flush(n)
+    local count=0
+    while #timers>0 and count<(n or 100) do
+        table.remove(timers,1)(); count=count+1
+    end
+end
+function QuestInfo_Display() end
+function QuestInfo_ShowRewards() end
+local rewards=widget()
+QuestInfoFrame={rewardsFrame=rewards,questLog=false}
+local buttons={widget(),widget(),widget()}
+for i,b in ipairs(buttons) do
+    b.Icon=widget()
+    function b:GetName() return "Reward"..i end
+    function b:GetFrameLevel() return 1 end
+end
+function QuestInfo_GetRewardButton(frame,i) assert(frame==rewards); return buttons[i] end
+local choices, fixed = {"staff","weak"}, {"weak"}
+function GetNumQuestChoices() return #choices end
+function GetNumQuestRewards() return #fixed end
+function GetQuestItemLink(kind,i) return (kind=="choice" and choices or fixed)[i] end
+function GetNumQuestLogChoices() return 1 end
+function GetNumQuestLogRewards() return 1 end
+function GetQuestLogItemLink(kind) return kind=="reward" and "staff" or "weak" end
+GameTooltip=widget()
+function GameTooltip:HookScript(_,cb) self.cleared=cb end
+function GameTooltip:SetQuestItem() end
+function GameTooltip:SetQuestLogItem() end
+function GameTooltip:GetItem() return "Reward",self.link end
+function GameTooltip:AddLine(line) self.lines[#self.lines+1]=line end
+GameTooltip.lines={}
+assert(loadfile("QuestRewards.lua"))("PawnSpecIcons",addon)
+local function event(name) local f=eventHandlers[name]; f.onEvent(f,name) end
+event("PLAYER_LOGIN")
+local function show() globalHooks.QuestInfo_Display({elements={QuestInfo_ShowRewards}}); flush() end
+local function shown(i) return overlays[buttons[i]] and overlays[buttons[i]].shown end
+show()
+assert(shown(1) and not shown(2) and not shown(3))
+assert(overlays[buttons[1]].arrow.atlas=="bags-greenarrow")
+GameTooltip.link="staff"
+GameTooltip:SetQuestItemHook("choice",1)
+assert(#GameTooltip.lines==1 and GameTooltip.lines[1]:find("+25.0%",1,true))
+GameTooltip:SetQuestItemHook("choice",1); assert(#GameTooltip.lines==1)
+GameTooltip.cleared(); GameTooltip.lines={}
+GameTooltip.link="weak"
+GameTooltip:SetQuestItemHook("choice",2); assert(#GameTooltip.lines==0)
+-- Change the quest, reusing button 1; old markers must clear.
+choices={"weak","pending"}; show()
+assert(not shown(1) and not shown(2))
+decisions.pending=decisions.staff
+addon.RefreshQuestRewards(); flush()
+assert(shown(2))
+-- Fixed rewards are located after choices, including quest log.
+QuestInfoFrame.questLog=true
+show()
+assert(not shown(1) and shown(2))
+settings.crossWeapons=false; addon.RefreshQuestRewards(); assert(not shown(2))
+settings.crossWeapons=true; addon.RefreshQuestRewards(); flush(); assert(shown(2))
+PawnCommon.ShowQuestUpgradeAdvisor=false; addon.RefreshQuestRewards(); assert(not shown(2))
+PawnCommon.ShowQuestUpgradeAdvisor=true; addon.RefreshQuestRewards(); flush(); assert(shown(2))
+event("QUEST_FINISHED"); assert(not shown(2))
+addon.RefreshQuestRewards(); flush(); assert(not shown(2))
+show(); assert(shown(2))
+globalHooks.QuestInfo_Display({elements={}}); flush(); assert(not shown(2))
+print("PawnSpecIcons quest reward tests passed")

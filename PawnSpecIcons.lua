@@ -1,5 +1,5 @@
 local _, addon = ...
-addon.version = "0.2.6"
+addon.version = "0.2.7"
 
 function addon.IsReady()
     return type(PawnIsReady) == "function" and PawnIsReady()

@@ -41,16 +41,17 @@ Custom overrides are saved by exact Pawn scale identifier in `PawnSpecIconsDB`, 
 In the repository root with Lua 5.1:
 
 ```sh
-luac5.1 -p PawnSpecIcons.lua Icons.lua Bags.lua tests/adapter_test.lua tests/bags_test.lua
+luac5.1 -p PawnSpecIcons.lua Icons.lua Bags.lua QuestRewards.lua tests/adapter_test.lua tests/bags_test.lua tests/quest_test.lua
 lua5.1 tests/adapter_test.lua
 lua5.1 tests/bags_test.lua
+lua5.1 tests/quest_test.lua
 ```
 
 GitHub Actions runs these checks. Mock coverage includes readiness, level eligibility, multiple/duplicate scales, custom icon labels, hidden scales, legacy and modern buttons, identical links, empty slots, changed items, delayed item data, fairness, invalidation, combat, toggle/visibility and third-party bag suppression. The mock does not establish live frame/API compatibility.
 
 ### Live test checklist
 
-1. Confirm `/psi status` shows version 0.2.6, Pawn ready, default bags.
+1. Confirm `/psi status` shows version 0.2.7, Pawn ready, default bags.
 2. Open bags containing a known Pawn upgrade; check green arrow and marker against the tooltip.
 3. Enable two Pawn scales and verify that an item upgrading both shows two markers.
 4. Move items between slots, change gear and change selected Pawn scales.
@@ -86,6 +87,10 @@ Live feedback showed a two-hander marked for Protection while a sword/shield was
 When the equipped weapon configuration is excluded by effective policy, do not use its raw score as a baseline. Select the highest positive-scoring eligible carried item(s) per valid role for each visible scale: best 2H, or best 1H and best positive shield/frill when a positive main-hand exists. Ties protect all tied choices. Do not mark inferior alternatives simply because the current configuration is invalid. These results have no numerical percent, and both positive and negative results depend on bag contents. Keep original comparison when both configurations are permitted. The existing version-1 API remains compatible with LootAdvisor 0.1.4.
 
 Live check: sword/shield equipped on Paladin with Holy, Protection and Retribution scales visible (including imported scales), inspect a 2H that formerly showed Protection; only Ret may qualify. Equip 2H and verify best Holy/Prot 1H and off-hands remain protected. Confirm /psi list reports 1h, 1h, 2h for those recognized scales. If names cannot be inferred, set the specific scale's weaponstyle explicitly. Pawn's own native comparator is unchanged.
+
+## v0.2.7 quest rewards
+
+QuestRewards.lua adds an independent post-hook for QuestInfo_Display (reward templates only), resolves reward hyperlinks using the client’s quest item APIs or a private tooltip fallback, and annotates cross-weapon upgrades with a separate non-interactive icon overlay. Choice indices precede fixed rewards. GameTooltip quest-item post-hooks add cross-weapon improvement text, deduplicated until the tooltip clears. Honor Pawn’s quest upgrade advisor, companion settings and combat safety. Reuse the same scoring API and policies as bags; refresh on inventory/settings changes and clear on quest close or non-reward display. Mock tests check both reward sources, delayed data, reused buttons, tooltip deduplication and disable/close status. Live check: open the Earthen Echo reward screen on a Shaman with a one-hand and shield, verify Healer’s Staff shows Restoration if its weighted score exceeds the equipped pair, and inspect its reward tooltip.
 
 ## Follow-up
 

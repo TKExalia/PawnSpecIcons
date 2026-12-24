@@ -2,7 +2,7 @@
 
 An independent World of Warcraft: Forever companion addon for [Pawn](https://www.curseforge.com/wow/addons/pawn). It shows which of your visible Pawn scales consider a bag item an upgrade.
 
-**Status:** v0.2.6 respects Paladin specialization weapon preferences during cross-weapon comparisons.
+**Status:** v0.2.7 extends cross-weapon comparisons to quest reward choices and tooltips.
 
 ## Installation
 
@@ -20,7 +20,7 @@ Target interface: `16001`. Reference Pawn version: 2.14.12.
 - Known scales use specialization artwork already available from the game. Custom scales with an unambiguous class-specific specialization name can be recognized automatically; others use a compact text label.
 - Results refresh on bag changes, Pawn refreshes, equipment changes, level changes and combat exit. Existing markers remain visible while the same item is being rechecked; definite non-upgrades and moved or emptied slots clear them.
 - Scale-specific results use Pawn's calculations. When wearing a one-handed weapon, a two-handed candidate can additionally earn a scale icon if its unenchanted Pawn score beats the sum of the equipped main-hand and off-hand scores. When wearing a two-hander, each one-handed weapon or shield/held off-hand in your carried bags is compared together with its best compatible partner on each scale. Both pieces can earn upgrade icons even if neither is individually superior. Only visible scales that permit the candidate weapon configuration are considered. If an equipped configuration is excluded for a scale, the companion instead identifies the best valid alternate weapon set in the bags for that scale. Recognized Paladin Holy/Protection scales default to one-hand/off-hand, and Retribution to two-handed, even for imported scales lacking Pawn’s stock restrictions. A companion-only upgrade displays an independent green arrow using the stock game artwork. If Pawn already shows an arrow, the companion does not display an extra one. Other item-level-only upgrades still have no scale icon.
-- The companion follows Pawn's bag-arrow setting. It leaves the original arrow and all Pawn settings untouched.
+- Quest reward choices and fixed rewards also show companion cross-weapon markers and a score improvement in the hovered reward tooltip; this follows Pawn’s quest advisor setting. The companion follows Pawn's bag-arrow setting. It leaves the original arrow and all Pawn settings untouched.
 
 ### Commands
 

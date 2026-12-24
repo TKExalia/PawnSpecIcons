@@ -11,8 +11,10 @@ jobs:
       - name: Install Lua 5.1
         run: sudo apt-get update && sudo apt-get install -y lua5.1
       - name: Check Lua syntax
-        run: luac5.1 -p PawnSpecIcons.lua Icons.lua Bags.lua tests/adapter_test.lua tests/bags_test.lua
+        run: luac5.1 -p PawnSpecIcons.lua Icons.lua Bags.lua QuestRewards.lua tests/adapter_test.lua tests/bags_test.lua tests/quest_test.lua
       - name: Run adapter tests
         run: lua5.1 tests/adapter_test.lua
       - name: Run bag lifecycle tests
         run: lua5.1 tests/bags_test.lua
+      - name: Run quest reward tests
+        run: lua5.1 tests/quest_test.lua
