@@ -6,9 +6,14 @@ PawnCommon = {ShowQuestUpgradeAdvisor=true}
 function addon.GetSettings() return settings end
 function addon.IsReady() return ready end
 function addon.BuildMarkers(upgrades) return {{texture="resto"}} end
-local decisions = {staff={{label="Restoration",percent=0.25}}, weak={}, pending=false}
+local decisions = {staff={{label="Restoration",percent=0.25,crossWeapon=true},companionArrow=true}, weak={}, pending=false}
 function addon.GetCrossWeaponUpgrades(link)
     return decisions[link] or nil
+end
+function addon.Evaluate(link)
+    if link=="armor" then return {{label="Restoration",percent=0.1}} end
+    if not settings.crossWeapons then return {} end
+    return addon.GetCrossWeaponUpgrades(link)
 end
 local function widget()
     local w = {shown=true}
@@ -80,7 +85,7 @@ local function show() globalHooks.QuestInfo_Display({elements={QuestInfo_ShowRew
 local function shown(i) return overlays[buttons[i]] and overlays[buttons[i]].shown end
 show()
 assert(shown(1) and not shown(2) and not shown(3))
-assert(overlays[buttons[1]].arrow.atlas=="bags-greenarrow")
+assert(overlays[buttons[1]].arrow.atlas=="bags-greenarrow" and overlays[buttons[1]].arrow.shown)
 GameTooltip.link="staff"
 GameTooltip:SetQuestItemHook("choice",1)
 assert(#GameTooltip.lines==1 and GameTooltip.lines[1]:find("+25.0%",1,true))
@@ -98,7 +103,7 @@ assert(shown(2))
 QuestInfoFrame.questLog=true
 show()
 assert(not shown(1) and shown(2))
-settings.crossWeapons=false; addon.RefreshQuestRewards(); assert(not shown(2))
+settings.crossWeapons=false; addon.RefreshQuestRewards(); flush(); assert(not shown(2))
 settings.crossWeapons=true; addon.RefreshQuestRewards(); flush(); assert(shown(2))
 PawnCommon.ShowQuestUpgradeAdvisor=false; addon.RefreshQuestRewards(); assert(not shown(2))
 PawnCommon.ShowQuestUpgradeAdvisor=true; addon.RefreshQuestRewards(); flush(); assert(shown(2))
@@ -106,4 +111,20 @@ event("QUEST_FINISHED"); assert(not shown(2))
 addon.RefreshQuestRewards(); flush(); assert(not shown(2))
 show(); assert(shown(2))
 globalHooks.QuestInfo_Display({elements={}}); flush(); assert(not shown(2))
+-- Turn-in event without the template hook, with reward counts and buttons
+-- populated late. Normal upgrades still display with crossWeapons disabled.
+QuestInfoFrame.questLog=false
+settings.crossWeapons=false
+choices={};fixed={}
+event("QUEST_COMPLETE");flush(1)
+choices={"armor","staff"}
+buttons[1].shown=false
+flush(1);assert(not shown(1))
+buttons[1].shown=true
+flush()
+assert(shown(1) and not shown(2))
+assert(not overlays[buttons[1]].arrow.shown)
+settings.crossWeapons=true;addon.RefreshQuestRewards();flush()
+assert(shown(1) and shown(2) and overlays[buttons[2]].arrow.shown)
+event("QUEST_FINISHED");assert(not shown(1) and not shown(2))
 print("PawnSpecIcons quest reward tests passed")

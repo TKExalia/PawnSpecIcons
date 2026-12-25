@@ -6,8 +6,8 @@ local MAX_RETRIES = 20
 
 local function enabled()
     local settings = addon.GetSettings()
-    return addon.IsReady() and not settings.disabled and settings.crossWeapons
-        and PawnCommon and PawnCommon.ShowQuestUpgradeAdvisor and not InCombatLockdown()
+    return not settings.disabled and PawnCommon and PawnCommon.ShowQuestUpgradeAdvisor
+        and not InCombatLockdown()
 end
 
 local function hide(button)
@@ -66,8 +66,9 @@ local function render(button, upgrades)
     local width, height = overlay:GetWidth(), overlay:GetHeight()
     if width <= 0 or height <= 0 then width, height = button:GetHeight(), button:GetHeight() end
     local size = math.max(1, math.floor(math.min(width, height) * 0.43))
-    -- Used only for the companion's cross-handed result. Pawn suppresses
-    -- native cross-handed score upgrades; don't alter its quest textures.
+    -- Normal scale upgrades need markers only; leave Pawn's quest arrow
+    -- untouched. Companion-only weapon upgrades also need our own arrow.
+    if upgrades.companionArrow then overlay.arrow:Show() else overlay.arrow:Hide() end
     local markers = addon.BuildMarkers(upgrades)
     for i = 1, 3 do
         local data = markers[i]
@@ -111,10 +112,11 @@ end
 
 local function scan()
     if not active or not enabled() then clear(); return false end
+    if not addon.IsReady() then return true end
     local frame = QuestInfoFrame
     local rewards = frame and frame.rewardsFrame
     if not rewards or not rewards:IsVisible() or type(QuestInfo_GetRewardButton) ~= "function" then
-        clear(); return false
+        clear(); return true
     end
     local choices, fixed
     if frame.questLog then
@@ -126,14 +128,16 @@ local function scan()
         choices, fixed = GetNumQuestChoices(), GetNumQuestRewards()
     end
     choices, fixed = tonumber(choices) or 0, tonumber(fixed) or 0
+    -- Turn-in data and reward buttons can arrive after QUEST_COMPLETE.
+    if choices + fixed == 0 then clear(); return true end
     local pending, visited = false, {}
     local function inspect(kind, i, buttonIndex)
         local button = QuestInfo_GetRewardButton(rewards, buttonIndex)
-        if not button or not button:IsVisible() then return end
+        if not button or not button:IsVisible() then pending = true; return end
         visited[button] = true
         local link = rewardLink(frame.questLog, kind, i)
         local upgrades
-        if link then upgrades = addon.GetCrossWeaponUpgrades(link) end
+        if link then upgrades = addon.Evaluate(link) end
         if not upgrades then
             pending = true
             hide(button)
@@ -149,14 +153,14 @@ local function scan()
     return pending
 end
 
-local function schedule()
+local function schedule(delay)
     if scheduled then return end
     scheduled = true
-    C_Timer.After(0.15, function()
+    C_Timer.After(delay or 0, function()
         scheduled = false
         if scan() and retries < MAX_RETRIES then
             retries = retries + 1
-            schedule()
+            schedule(0.15)
         end
     end)
 end
@@ -183,7 +187,8 @@ end
 -- tooltips. A tooltip clear resets the deduplication guard.
 local lastTooltipLink
 local function rewardTooltip(tip, kind)
-    if (kind ~= "choice" and kind ~= "reward") or not enabled() then return end
+    if (kind ~= "choice" and kind ~= "reward") or not enabled()
+        or not addon.IsReady() or not addon.GetSettings().crossWeapons then return end
     local _, link = tip:GetItem()
     if not link or link == lastTooltipLink then return end
     local upgrades = addon.GetCrossWeaponUpgrades(link)
@@ -218,6 +223,12 @@ events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then start()
     elseif event == "QUEST_FINISHED" then active = false; clear()
     elseif event == "PLAYER_REGEN_DISABLED" then clear()
+    elseif event == "QUEST_COMPLETE" then
+        -- The turn-in event is also a fallback if a quest UI bypasses the
+        -- usual reward template hook. Defer until its controls are populated.
+        active = true
+        clear()
+        addon.RefreshQuestRewards()
     else addon.RefreshQuestRewards() end
 end)
 if IsLoggedIn and IsLoggedIn() then start() end

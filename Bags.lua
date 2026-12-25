@@ -2,9 +2,12 @@ local _, addon = ...
 local overlays = setmetatable({}, {__mode = "k"})
 local hooked = setmetatable({}, {__mode = "k"})
 local cache, attempts, sequence = {}, {}, 0
-local scheduled, retries = false, 0
+local retryAt = {}
+local scheduled, retries = nil, 0
 local MAX_RETRIES = 60
-local EVALUATIONS_PER_SCAN = 4
+local EVALUATIONS_PER_SCAN = 24
+local FALLBACK_EVALUATIONS_PER_SCAN = 8
+local EVALUATION_BUDGET_MS = 3
 local RETRY_DELAY = 0.12
 local MAX_STALE_SECONDS = 8
 local scan, schedule
@@ -298,6 +301,7 @@ scan = function()
     end
     local visited, slots, missing, unique, activeLinks = {}, {}, {}, {}, {}
     local pending = false
+    local now = GetTime()
     local function visit(button, external)
         if visited[button] then return end
         visited[button] = true
@@ -309,7 +313,7 @@ scan = function()
         end
         slots[#slots + 1] = {button = button, link = link, host = external and external.host, ellesmere = external ~= nil}
         activeLinks[link] = true
-        if cache[link] == nil and not unique[link] then
+        if cache[link] == nil and not unique[link] and (not retryAt[link] or retryAt[link] <= now) then
             unique[link] = true
             missing[#missing + 1] = link
         end
@@ -331,7 +335,7 @@ scan = function()
     -- reset that history on Pawn refreshes: frequent invalidations must not
     -- cause the same first four items to monopolize evaluation.
     for link in pairs(attempts) do
-        if not activeLinks[link] then attempts[link] = nil end
+        if not activeLinks[link] then attempts[link] = nil; retryAt[link] = nil end
     end
     -- Oldest attempt first: slow Pawn/item-data responses cannot starve
     -- upgrades in later bag slots.
@@ -340,12 +344,25 @@ scan = function()
         if left == right then return a < b end
         return left < right
     end)
-    for index = 1, math.min(#missing, EVALUATIONS_PER_SCAN) do
+    -- Slice ready work across frames; Pawn's own throttle can still
+    -- return nil. Only those unresolved links need the longer retry delay.
+    local profile = type(debugprofilestop) == "function" and debugprofilestop
+    local start = profile and profile()
+    local limit = profile and EVALUATIONS_PER_SCAN or FALLBACK_EVALUATIONS_PER_SCAN
+    local processed = 0
+    for index = 1, math.min(#missing, limit) do
+        if index > 1 and profile and profile() - start >= EVALUATION_BUDGET_MS then break end
         local link = missing[index]
         sequence = sequence + 1
         attempts[link] = sequence
         local upgrades = addon.Evaluate(link)
-        if upgrades ~= nil then cache[link] = upgrades end
+        if upgrades ~= nil then
+            cache[link] = upgrades
+            retryAt[link] = nil
+        else
+            retryAt[link] = now + RETRY_DELAY
+        end
+        processed = processed + 1
     end
     for _, slot in ipairs(slots) do
         local upgrades = cache[slot.link]
@@ -373,22 +390,30 @@ scan = function()
     for button in pairs(overlays) do
         if not visited[button] then hide(button) end
     end
-    return pending
+    return pending, processed < #missing
 end
 
 schedule = function(delay)
-    if scheduled then return end
-    scheduled = true
+    -- New inventory/UI work must not sit behind a previously scheduled
+    -- slow retry. Supersede that callback without running two scans.
+    if scheduled and (scheduled.delay == 0 or delay > 0) then return end
+    local ticket = {delay = delay}
+    scheduled = ticket
     C_Timer.After(delay, function()
-        scheduled = false
-        if scan() and retries < MAX_RETRIES then
-            retries = retries + 1
+        if scheduled ~= ticket then return end
+        scheduled = nil
+        if delay > 0 then retries = retries + 1 end
+        local pending, backlog = scan()
+        if backlog then
+            schedule(0)
+        elseif pending and retries < MAX_RETRIES then
             schedule(RETRY_DELAY)
         end
     end)
 end
 
 local function invalidateBagPairs()
+    retryAt = {}
     addon.InvalidatePairInventory()
     if addon.RefreshQuestRewards then addon.RefreshQuestRewards() end
     for link, result in pairs(cache) do
@@ -400,6 +425,7 @@ end
 function addon.Invalidate()
     addon.InvalidatePairInventory()
     cache = {}
+    retryAt = {}
     if addon.RefreshQuestRewards then addon.RefreshQuestRewards() end
     -- Pawn refreshes can occur frequently. Preserve valid-looking markers
     -- during revalidation and let the scan remove them on a definite negative.

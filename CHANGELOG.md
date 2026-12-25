@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.9 — 2026-12-25
+
+- Process ready bag items over consecutive frames with a time/count budget; reserve delayed retries for unresolved data, and allow fresh UI requests to supersede slow retry timers.
+- Show normal scale-upgrade icons as well as companion weapon-set upgrades on quest rewards, including the quest completion window. Retry late reward data/buttons and retain Pawn's own arrows.
+- Regression coverage for scan batching, retry scheduling and quest reward behavior. Live testing pending.
+
 ## 0.2.8 — 2026-12-25
 
 - Support EllesmereUI Bags through its public item-overlay callback when available, including secure-safe icon hosting and native Pawn arrow coexistence.

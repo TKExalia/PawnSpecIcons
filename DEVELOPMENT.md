@@ -30,7 +30,7 @@ Do not register as a third-party bag replacement: doing so can disable Pawn's de
 - `Icons.lua`: per-character configuration, exact scale identifiers, class/spec icon mapping, custom-name detection, labels and commands.
 - `Bags.lua`: stock bag discovery, secure hooks, scheduling and independent overlay frames. No changes to the original item button fields, arrow or Pawn code.
 
-The addon handles both legacy container frames and modern `EnumerateValidItems` frames. An event-driven scan coalesces bag refreshes, evaluates a maximum of four new unique links per pass, and retries unresolved items with a short delay. Least-recently-attempted links are evaluated first so pending items cannot starve other slots. Positive and negative results are cached until invalidated by a Pawn refresh or equipment/world/level changes; pending results are not cached. A bounded retry window prevents endless polling on permanently unresolved links. Duplicate links share evaluation results. Refresh invalidates scoring but does not immediately hide existing markers. While a link is pending, retain its existing overlay only in the same slot for the same hyperlink, bounded by the retry window and an eight-second stale limit. Confirmed negatives and changed or empty slots clear immediately; unchanged marker descriptors avoid resetting textures. Keep attempt order through repeated refreshes to prevent starvation. Marks are cleared in combat and recalculated on exit.
+The addon handles both legacy container frames and modern `EnumerateValidItems` frames. An event-driven scan coalesces bag refreshes, evaluates up to 24 unique links per frame (with a 3 ms scoring budget, or eight links without the profiler), and retries unresolved items with a short delay. Unattempted work continues on the next frame instead of waiting for the retry interval. Least-recently-attempted links are evaluated first so pending items cannot starve other slots. Positive and negative results are cached until invalidated by a Pawn refresh or equipment/world/level changes; pending results are not cached. A bounded retry window prevents endless polling on permanently unresolved links. Duplicate links share evaluation results. Refresh invalidates scoring but does not immediately hide existing markers. While a link is pending, retain its existing overlay only in the same slot for the same hyperlink, bounded by the retry window and an eight-second stale limit. Confirmed negatives and changed or empty slots clear immediately; unchanged marker descriptors avoid resetting textures. Keep attempt order through repeated refreshes to prevent starvation. Marks are cleared in combat and recalculated on exit.
 
 Markers default to 46% of the slot dimensions, with two at the bottom and the third at the top-right. A per-character size setting adjusts them between 30% and 48%; the layout clamps the two bottom markers to fit the slot. Each visible button owns up to three non-interactive marker regions via a private weak-key table. Empty, unsupported, moved or non-upgrade items hide the regions. Existing markers are reused.
 
@@ -51,7 +51,7 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 
 ### Live test checklist
 
-1. Confirm `/psi status` shows version 0.2.8, Pawn ready, default bags.
+1. Confirm `/psi status` shows version 0.2.9, Pawn ready, default bags.
 2. Open bags containing a known Pawn upgrade; check green arrow and marker against the tooltip.
 3. Enable two Pawn scales and verify that an item upgrading both shows two markers.
 4. Move items between slots, change gear and change selected Pawn scales.
@@ -99,3 +99,7 @@ EllesmereUI replaces the default bag buttons and registers itself as Pawn's thir
 ## Follow-up
 
 Initial in-game testing confirmed that indicators appear, but the original markers were too small. Validate the enlarged marker sizing and positions and any custom bag replacement in-game before declaring feature complete. Only consider hiding the original arrow after finding a non-conflicting implementation. A graphical scale settings panel can be built after the first live feedback.
+
+## v0.2.9 latency and quest turn-in
+
+Budget ready bag evaluations by elapsed profiling time (3 ms, max 24; fallback eight) and continue remaining ready work on the next frame. Nil results back off for 120 ms, and slow retry timers can be superseded by immediate UI requests. Preserve Pawn's own budget throttle, fair ordering, cache invalidation and stale-overlay safety; a single expensive evaluation can exceed the target. Quest rewards now use the same normalized evaluation as bag items (native plus optional cross-weapon), independently of the weapon toggle for normal upgrades. A QUEST_COMPLETE fallback and bounded retries for missing buttons/counts support delayed turn-in data. Only companion-only upgrades draw an extra arrow; never modify Pawn's quest advisor. Live check opening a large bag cold/after a gear change, and completing a quest with an ordinary armor upgrade plus a cross-weapon candidate. Actual latency depends on Pawn and client data.

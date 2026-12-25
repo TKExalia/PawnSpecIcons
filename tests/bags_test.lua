@@ -54,12 +54,17 @@ function hooksecurefunc(target, name, callback)
     end
 end
 function ContainerFrame_Update() end
-C_Timer = {After = function(_, callback) timers[#timers + 1] = callback end}
+C_Timer = {After = function(delay, callback)
+    timers[#timers + 1] = {at=now+math.max(delay,1/60), callback=callback}
+end}
 local function flush(max)
     local count = 0
     while #timers > 0 and count < (max or 100) do
-        local callback = table.remove(timers, 1)
-        callback()
+        local first=1
+        for i=2,#timers do if timers[i].at < timers[first].at then first=i end end
+        local timer = table.remove(timers, first)
+        now=math.max(now,timer.at)
+        timer.callback()
         count = count + 1
     end
     return count
@@ -359,4 +364,34 @@ painter(eui,{bag=0,slot=1,itemLink="cross"});flush();assert(shown(host))
 addon.Command("off");flush();assert(not shown(host))
 addon.Command("on");flush();assert(shown(host))
 eui.shown=false;fire("BAG_UPDATE_DELAYED");flush();assert(not shown(host))
-print("PawnSpecIcons bag lifecycle, companion arrow, cross-slot dependency and EllesmereUI tests passed")
+-- Cold bag: ready work continues at frame rate, not every 120 ms.
+PawnIsAThirdPartyBagRegistered=false
+ContainerFrame1.shown=false; ContainerFrame2.shown=false
+ContainerFrame3=makeBag(3,false,40); NUM_CONTAINER_FRAMES=3
+for i=1,40 do set(2,i,string.format("speed%02d",i)); upgrades[string.format("speed%02d",i)]=frost end
+local start=now
+fire("BAG_UPDATE_DELAYED"); flush(1)
+assert(shown(ContainerFrame3.buttons[1]) and not shown(ContainerFrame3.buttons[40]))
+flush()
+assert(shown(ContainerFrame3.buttons[40]) and now-start<0.2)
+for i=1,40 do assert(eligibleCalls[string.format("speed%02d",i)]==1) end
+-- Profiler budget stops expensive scanning even before the hard cap.
+local elapsed=0
+debugprofilestop=function() elapsed=elapsed+1.6;return elapsed end
+hooks[PawnBags].RefreshAll();flush(1)
+local total=0
+for i=1,40 do total=total+eligibleCalls[string.format("speed%02d",i)] end
+assert(total==42)
+flush();debugprofilestop=nil
+-- Unresolved items wait for a slow retry; fresh items preempt that timer.
+eligibility.waiting="pending";set(2,1,"waiting")
+fire("BAG_UPDATE_DELAYED");flush(1)
+local waitCalls=eligibleCalls.waiting
+local promptStart=now
+set(2,40,"new-ready");upgrades["new-ready"]=frost
+ContainerFrame3.OnShow();flush(1)
+assert(shown(ContainerFrame3.buttons[40]) and now-promptStart<0.12)
+assert(eligibleCalls.waiting==waitCalls)
+eligibility.waiting=true;upgrades.waiting=frost
+flush();assert(shown(ContainerFrame3.buttons[1]))
+print("PawnSpecIcons bag lifecycle, scheduling, companion arrow, cross-slot dependency and EllesmereUI tests passed")
