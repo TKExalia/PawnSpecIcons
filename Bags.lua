@@ -8,6 +8,8 @@ local EVALUATIONS_PER_SCAN = 4
 local RETRY_DELAY = 0.12
 local MAX_STALE_SECONDS = 8
 local scan, schedule
+local ellesmereSlots = setmetatable({}, {__mode = "k"})
+local registeredEllesmere
 
 local function hide(button)
     local overlay = overlays[button]
@@ -44,10 +46,18 @@ local function markerSize(button)
     return math.max(1, math.floor(math.min(target, (width - 3) / 2)))
 end
 
-local function layoutMarker(marker, frame, index, size)
+local function layoutMarker(marker, frame, index, size, ellesmere)
     marker.background:ClearAllPoints()
     marker.background:SetSize(size, size)
-    if index == 3 then
+    if ellesmere then
+        -- EllesmereUI places its Pawn arrow at the bottom-right. Keep the
+        -- two primary spec icons above it, and the third at bottom-left.
+        if index == 3 then
+            marker.background:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
+        else
+            marker.background:SetPoint("TOPLEFT", frame, "TOPLEFT", 1 + (index - 1) * (size + 1), -1)
+        end
+    elseif index == 3 then
         marker.background:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
     else
         marker.background:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1 + (index - 1) * (size + 1), 1)
@@ -96,29 +106,37 @@ local function updateArrow(overlay, button, upgrades)
             overlay.arrowAnchor, overlay.arrowSize = native, nil
         end
     else
-        local size = math.max(1, math.floor(math.min(button:GetWidth(), button:GetHeight()) * 0.5))
+        local host = overlay.host or button
+        local size = math.max(1, math.floor(math.min(host:GetWidth(), host:GetHeight()) * 0.5))
         if overlay.arrowAnchor or overlay.arrowSize ~= size then
             arrow:ClearAllPoints()
             arrow:SetSize(size, size)
-            arrow:SetPoint("TOPLEFT", overlay.frame, "TOPLEFT", 0, 0)
+            local corner = overlay.host ~= button and "BOTTOMRIGHT" or "TOPLEFT"
+            arrow:SetPoint(corner, overlay.frame, corner, 0, 0)
             overlay.arrowAnchor, overlay.arrowSize = nil, size
         end
     end
     arrow:Show()
 end
 
-local function display(button, link, upgrades)
+local function display(button, link, upgrades, host, ellesmere)
     if #upgrades == 0 then hide(button); return end
+    host = host or button
     local overlay = overlays[button]
+    if overlay and overlay.host ~= host then
+        overlay.frame:Hide()
+        overlays[button] = nil
+        overlay = nil
+    end
     if not overlay then
-        local frame = CreateFrame("Frame", nil, button)
-        frame:SetAllPoints(button)
-        frame:SetFrameLevel(button:GetFrameLevel() + 5)
+        local frame = CreateFrame("Frame", nil, host)
+        frame:SetAllPoints(host)
+        frame:SetFrameLevel(host:GetFrameLevel() + 5)
         frame:EnableMouse(false)
-        overlay = {frame = frame, markers = {}}
+        overlay = {frame = frame, markers = {}, host = host}
         overlays[button] = overlay
     end
-    local size = markerSize(button)
+    local size = markerSize(host)
     overlay.link = link
     overlay.pendingSince = nil
     -- Refresh arrow visibility even when the specialization markers are cached.
@@ -149,7 +167,7 @@ local function display(button, link, upgrades)
                 marker.label:Hide()
                 marker.texture:Hide()
             else
-                layoutMarker(marker, overlay.frame, index, size)
+                layoutMarker(marker, overlay.frame, index, size, ellesmere)
                 marker.background:Show()
                 if data.texture then
                     marker.label:Hide()
@@ -194,31 +212,73 @@ local function eachFrame(visit)
     end
 end
 
-local function itemAt(button)
-    if button.isExtended or not button:IsVisible() or not button.GetID then return nil end
-    local parent = button:GetParent()
-    local bag = button.GetBagID and button:GetBagID() or (parent and parent.GetID and parent:GetID())
-    local slot = button:GetID()
+local function itemAt(button, external)
+    if not button:IsVisible() then return nil end
+    local bag, slot
+    if external then
+        bag, slot = external.bag, external.slot
+    else
+        if button.isExtended or not button.GetID then return nil end
+        local parent = button:GetParent()
+        bag = button.GetBagID and button:GetBagID() or (parent and parent.GetID and parent:GetID())
+        slot = button:GetID()
+    end
     if type(bag) ~= "number" or type(slot) ~= "number" or slot < 1 then return nil end
     if C_Container and C_Container.GetContainerItemInfo then
         local info = C_Container.GetContainerItemInfo(bag, slot)
         if info and (info.stackCount or 0) > 0 then
+            -- A recycled EUI slot must not be annotated using a link from
+            -- a different paint. Wait for its next callback if they differ.
+            if external and external.link and info.hyperlink ~= external.link then return nil end
             return info.hyperlink, not info.hyperlink
         end
     elseif type(GetContainerItemLink) == "function" then
-        return GetContainerItemLink(bag, slot)
+        local link = GetContainerItemLink(bag, slot)
+        if external and external.link and external.link ~= link then return nil end
+        return link
     end
 end
 
 local function enabled()
     return not addon.GetSettings().disabled
-        and not PawnIsAThirdPartyBagRegistered
         and PawnBags and PawnBags.IsEnabled and PawnBags:IsEnabled()
 end
 
 local function request()
     retries = 0
     schedule(0)
+end
+
+-- EllesmereUI's public overlay painter supplies transient slot data.
+-- Copy only the slot identity; do not score, create, or modify protected
+-- buttons inside the painter. The regular throttled scan handles rendering.
+local function ellesmerePaint(button, data)
+    if not button then return end
+    local bag, slot = data and data.bag, data and data.slot
+    local host = button._textOverlay
+    if type(bag) == "number" and bag >= 0 and bag <= (NUM_BAG_SLOTS or 4)
+        and type(slot) == "number" and slot > 0 and host
+        and data.itemLink then
+        ellesmereSlots[button] = {bag = bag, slot = slot, link = data.itemLink, host = host}
+    else
+        ellesmereSlots[button] = nil
+    end
+    request()
+end
+
+local function registerEllesmere()
+    local frame = _G.EUI_Bags
+    if not frame or frame == registeredEllesmere or type(frame.RegisterItemOverlayIcon) ~= "function" then return end
+    if pcall(frame.RegisterItemOverlayIcon, "PawnSpecIcons", ellesmerePaint) then
+        registeredEllesmere = frame
+    end
+end
+
+function addon.GetBagCompatibility()
+    if PawnIsAThirdPartyBagRegistered then
+        return registeredEllesmere and "EllesmereUI overlay API registered" or "third-party bags detected (unsupported)"
+    end
+    return registeredEllesmere and "default bags / EllesmereUI overlay API available" or "default bags"
 end
 
 local function hookFrame(frame)
@@ -238,26 +298,35 @@ scan = function()
     end
     local visited, slots, missing, unique, activeLinks = {}, {}, {}, {}, {}
     local pending = false
-    local function visit(button)
+    local function visit(button, external)
         if visited[button] then return end
         visited[button] = true
-        local link, uncached = itemAt(button)
+        local link, uncached = itemAt(button, external)
         if not link then
             hide(button)
             if uncached then pending = true end
             return
         end
-        slots[#slots + 1] = {button = button, link = link}
+        slots[#slots + 1] = {button = button, link = link, host = external and external.host, ellesmere = external ~= nil}
         activeLinks[link] = true
         if cache[link] == nil and not unique[link] then
             unique[link] = true
             missing[#missing + 1] = link
         end
     end
-    eachFrame(function(frame)
-        hookFrame(frame)
-        eachButton(frame, visit)
-    end)
+    if not PawnIsAThirdPartyBagRegistered then
+        eachFrame(function(frame)
+            hookFrame(frame)
+            eachButton(frame, visit)
+        end)
+    end
+    if registeredEllesmere then
+        for button, external in pairs(ellesmereSlots) do
+            if button:IsVisible() and external.host:IsVisible() then
+                visit(button, external)
+            end
+        end
+    end
     -- Only retain scheduling history for currently visible links. Do not
     -- reset that history on Pawn refreshes: frequent invalidations must not
     -- cause the same first four items to monopolize evaluation.
@@ -298,7 +367,7 @@ scan = function()
             end
             pending = true
         else
-            display(slot.button, slot.link, upgrades)
+            display(slot.button, slot.link, upgrades, slot.host, slot.ellesmere)
         end
     end
     for button in pairs(overlays) do
@@ -342,6 +411,7 @@ local started
 local function start()
     if started then return end
     started = true
+    registerEllesmere()
     eachFrame(hookFrame)
     if type(ContainerFrame_Update) == "function" then
         hooksecurefunc("ContainerFrame_Update", request)
@@ -361,12 +431,14 @@ end
 local eventFrame = CreateFrame("Frame")
 for _, event in ipairs({"PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED",
     "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED",
-    "PLAYER_REGEN_DISABLED", "PLAYER_ENTERING_WORLD", "ITEM_DATA_LOAD_RESULT"}) do
+    "PLAYER_REGEN_DISABLED", "PLAYER_ENTERING_WORLD", "ITEM_DATA_LOAD_RESULT", "ADDON_LOADED"}) do
     pcall(eventFrame.RegisterEvent, eventFrame, event)
 end
 eventFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         start()
+    elseif event == "ADDON_LOADED" then
+        if started then registerEllesmere() end
     elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "PLAYER_LEVEL_UP"
         or event == "PLAYER_ENTERING_WORLD" then
         addon.Invalidate()

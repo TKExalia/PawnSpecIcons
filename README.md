@@ -2,7 +2,7 @@
 
 An independent World of Warcraft: Forever companion addon for [Pawn](https://www.curseforge.com/wow/addons/pawn). It shows which of your visible Pawn scales consider a bag item an upgrade.
 
-**Status:** v0.2.7 extends cross-weapon comparisons to quest reward choices and tooltips.
+**Status:** v0.2.8 adds support for the EllesmereUI Bags public item-overlay API.
 
 ## Installation
 
@@ -44,7 +44,7 @@ Scale numbers and effective companion weapon styles come from the current `/psi 
 
 Reverse comparisons evaluate compatible one-hand + shield or held-off-hand combinations from carried bags only, not bank items or prospective dual-wield weapon pairs. A one-handed weapon can qualify without an off-hand; an off-hand requires a positive-scoring main-hand. When both weapon configurations are allowed, any candidate forming an improved set can be marked, not just the single highest-scoring pair. If the equipped configuration is disallowed, only highest-scoring items of the valid alternate configuration are protected (ties included). Companion restrictions affect cross-weapon comparisons, not Pawn’s original arrow/tooltip or same-configuration calculations; existing Pawn exclusions take priority. Pawn weights are estimates; they do not capture every weapon-specific effect, enchant or set bonus. Disabling visual overlays does not disable the comparison API used by LootAdvisor; use `/psi weapons off` for that.
 
-Stock bags (legacy and modern/combined API shapes) are implemented; third-party bag replacements are not supported. Overlays are hidden during combat to avoid changing bag frames. The original arrow is deliberately retained; there is no option to hide it yet. The in-game layout and texture availability must be validated on WoW Forever. Mocked regression tests are included.
+Stock bags (legacy and modern/combined API shapes) and EllesmereUI Bags versions exposing EUI_Bags.RegisterItemOverlayIcon are supported. Other third-party bag replacements are not supported. EllesmereUI markers sit along the top edge to avoid its bottom-right upgrade arrow; carried bags only, not bank slots. Live testing of this bridge is pending. Overlays are hidden during combat to avoid changing bag frames. The original arrow is deliberately retained; there is no option to hide it yet. The in-game layout and texture availability must be validated on WoW Forever. Mocked regression tests are included.
 
 ## Independence and licence
 

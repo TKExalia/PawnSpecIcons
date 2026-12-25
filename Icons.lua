@@ -223,7 +223,7 @@ function addon.Command(input)
         message(addon.version .. " | Pawn " .. (addon.IsReady() and "ready" or "not ready")
             .. " | " .. (settings.disabled and "disabled" or "enabled")
             .. " | Weapon comparison " .. (settings.crossWeapons and "on" or "off")
-            .. " | " .. (PawnIsAThirdPartyBagRegistered and "third-party bags detected (unsupported)" or "default bags"))
+            .. " | " .. (addon.GetBagCompatibility and addon.GetBagCompatibility() or (PawnIsAThirdPartyBagRegistered and "third-party bags detected (unsupported)" or "default bags")))
     else
         message("/psi list | icon <number> <spec or texture ID> | label <number> <1–3 characters> | reset <number> | size 30–48 | weapons on/off | weaponstyle <number> auto/pawn/1h/2h | on | off | status")
     end

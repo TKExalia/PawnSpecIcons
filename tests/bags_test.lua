@@ -312,4 +312,51 @@ set(0,4,nil)
 fire("BAG_UPDATE_DELAYED");flush();assert(not shown(a))
 partnerPresent=true
 fire("ITEM_DATA_LOAD_RESULT");flush();assert(shown(a))
-print("PawnSpecIcons bag lifecycle, companion arrow and cross-slot dependency tests passed")
+-- EllesmereUI registers a public paint callback; its secure buttons are
+-- not Blizzard frame buttons, and the renderer must parent to the text host.
+local painter
+EUI_Bags = {RegisterItemOverlayIcon = function(name, fn)
+    assert(name == "PawnSpecIcons")
+    painter = fn
+end}
+PawnIsAThirdPartyBagRegistered = true
+fire("ADDON_LOADED")
+assert(painter and addon.GetBagCompatibility():find("EllesmereUI",1,true))
+local eui = widget()
+function eui:IsVisible() return self.shown end
+function eui:GetFrameLevel() return 1 end
+eui:SetSize(250,40) -- list row is wider than icon
+local host = widget()
+function host:IsVisible() return self.shown and eui.shown end
+function host:GetFrameLevel() return 2 end
+host:SetSize(40,40)
+eui._textOverlay = host
+set(0,1,"cross")
+local data={bag=0,slot=1,itemLink="cross"}
+painter(eui,data)
+data.bag=99;data.itemLink="reusedTable"
+flush()
+assert(not shown(a)) -- default bags suppressed when replacement registered
+assert(displays[host] and displays[host].shown and displays[host].allPoints == host)
+local marks=displays[host].regions
+local marker
+for _, region in ipairs(marks) do
+    if region.point and region.point[1]=="TOPLEFT" then marker=region end
+end
+assert(marker and marker.width==18) -- host, not list row
+local euiArrow=assert(arrowFor(host))
+assert(euiArrow.point[1]=="BOTTOMRIGHT")
+-- A recycled slot must not display an old result, even before repaint.
+set(0,1,"other")
+fire("BAG_UPDATE_DELAYED");flush()
+assert(not shown(host))
+painter(eui,{bag=0,slot=1,itemLink="other"});flush();assert(not shown(host))
+set(0,1,"cross");painter(eui,{bag=0,slot=1,itemLink="cross"});flush();assert(shown(host))
+painter(eui,{bag=0,slot=0});flush();assert(not shown(host))
+painter(eui,{bag=0,slot=1,itemLink="cross"});flush();assert(shown(host))
+painter(eui,{bag=6,slot=1,itemLink="cross"});flush();assert(not shown(host))
+painter(eui,{bag=0,slot=1,itemLink="cross"});flush();assert(shown(host))
+addon.Command("off");flush();assert(not shown(host))
+addon.Command("on");flush();assert(shown(host))
+eui.shown=false;fire("BAG_UPDATE_DELAYED");flush();assert(not shown(host))
+print("PawnSpecIcons bag lifecycle, companion arrow, cross-slot dependency and EllesmereUI tests passed")

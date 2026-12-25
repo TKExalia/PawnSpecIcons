@@ -51,7 +51,7 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 
 ### Live test checklist
 
-1. Confirm `/psi status` shows version 0.2.7, Pawn ready, default bags.
+1. Confirm `/psi status` shows version 0.2.8, Pawn ready, default bags.
 2. Open bags containing a known Pawn upgrade; check green arrow and marker against the tooltip.
 3. Enable two Pawn scales and verify that an item upgrading both shows two markers.
 4. Move items between slots, change gear and change selected Pawn scales.
@@ -91,6 +91,10 @@ Live check: sword/shield equipped on Paladin with Holy, Protection and Retributi
 ## v0.2.7 quest rewards
 
 QuestRewards.lua adds an independent post-hook for QuestInfo_Display (reward templates only), resolves reward hyperlinks using the client’s quest item APIs or a private tooltip fallback, and annotates cross-weapon upgrades with a separate non-interactive icon overlay. Choice indices precede fixed rewards. GameTooltip quest-item post-hooks add cross-weapon improvement text, deduplicated until the tooltip clears. Honor Pawn’s quest upgrade advisor, companion settings and combat safety. Reuse the same scoring API and policies as bags; refresh on inventory/settings changes and clear on quest close or non-reward display. Mock tests check both reward sources, delayed data, reused buttons, tooltip deduplication and disable/close status. Live check: open the Earthen Echo reward screen on a Shaman with a one-hand and shield, verify Healer’s Staff shows Restoration if its weighted score exceeds the equipped pair, and inspect its reward tooltip.
+
+## v0.2.8 EllesmereUI bridge
+
+EllesmereUI replaces the default bag buttons and registers itself as Pawn's third-party bag advisor; the stock-only scanner previously suppressed all overlays. Its published overlay API (observed in the EllesmereUI 9.3.8 5.4.8 port) accepts `EUI_Bags.RegisterItemOverlayIcon(name, callback)` with `callback(button, data)` where data contains bag, slot and itemLink. Register at login or late addon load, and only retain copied slot identity. Do not copy upstream addon implementation. Do not set fields or hook click handlers on the secure EUI item button. Parent companion overlays to `button._textOverlay`, validate the current link against the callback identity, and reuse the existing budgeted scanner/cache. Ignore bank/placeholder slots. Render primary markers at the top to leave EUI's bottom-right Pawn arrow undisturbed. Preserve stock bag scanning only when Pawn has no third-party registration. Unknown bag replacements remain unsupported. Registering the overlay does not replace Pawn's advisor. `/psi status` reports whether EUI's overlay API was found. Tests cover late registration, transient/reused paint data, stale links, hidden/placeholder/bank slots, icon host sizing, companion arrows and toggling. The exact installed Forever version needs live validation; if it lacks the public API, obtain its Bags module source before implementing a fallback.
 
 ## Follow-up
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.8 — 2026-12-25
+
+- Support EllesmereUI Bags through its public item-overlay callback when available, including secure-safe icon hosting and native Pawn arrow coexistence.
+- Preserve stock behavior and suppress unsupported replacements; validate repainted slots and ignore bank/placeholder items.
+- Report EllesmereUI API availability in `/psi status`; expand mock bag lifecycle coverage. Live validation pending.
+
 ## 0.2.7 — 2026-12-24
 
 - Show cross-handed weapon upgrade arrows and specialization markers on quest reward choices and fixed rewards, before claiming them.
