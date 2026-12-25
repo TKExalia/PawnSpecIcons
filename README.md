@@ -2,7 +2,7 @@
 
 An independent World of Warcraft: Forever companion addon for [Pawn](https://www.curseforge.com/wow/addons/pawn). It shows which of your visible Pawn scales consider a bag item an upgrade.
 
-**Status:** v0.2.9 improves bag scan latency and displays normal and cross-weapon spec markers at quest turn-in.
+**Status:** v0.2.10 reuses stock bag arrow results from Pawn 2.14.12 instead of competing for its shared query budget. Quest and unsupported bag integrations continue to use Pawn's public query.
 
 ## Installation
 

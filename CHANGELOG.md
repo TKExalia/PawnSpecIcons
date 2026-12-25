@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.10 — 2026-12-25
+
+- Reuse confirmed native Pawn 2.14.12 stock bag arrow results instead of repeating its budgeted predicate. Wait for unresolved slots; guard the exact hyperlink and cache stamp. Leave unsupported versions, quest rewards and third-party bags on the original public API path.
+- Preserve independent cross-weapon scoring, cache and stale-overlay guards. Regression tests cover pending, mismatched and confirmed arrow results. Live timing pending.
+
 ## 0.2.9 — 2026-12-25
 
 - Process ready bag items over consecutive frames with a time/count budget; reserve delayed retries for unresolved data, and allow fresh UI requests to supersede slow retry timers.

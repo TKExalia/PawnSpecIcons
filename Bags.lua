@@ -242,6 +242,29 @@ local function itemAt(button, external)
     end
 end
 
+-- Read-only bridge for the verified Pawn 2.14.12 stock bag implementation.
+-- A nil cache stamp or a different hyperlink means Pawn has not finished;
+-- the displayed arrow alone can still belong to the previous item.
+local function stockPawnAdvisor()
+    if PawnIsAThirdPartyBagRegistered or not PawnBags
+        or type(PawnBags.IsEnabled) ~= "function" then return false end
+    local ok, enabled = pcall(PawnBags.IsEnabled, PawnBags)
+    if not ok or not enabled then return false end
+    local metadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+    if type(metadata) ~= "function" then return false end
+    local found, version = pcall(metadata, "Pawn", "Version")
+    return found and version == "2.14.12"
+end
+
+local function nativeArrow(button, link, stock)
+    local icon = button.UpgradeIcon
+    if not stock or not icon or type(icon.IsShown) ~= "function" then return nil end
+    if button.PawnLastCheckedItemLink ~= link or type(button.PawnLastCheckedRefresh) ~= "number" then
+        return "pending"
+    end
+    return not not icon:IsShown()
+end
+
 local function enabled()
     return not addon.GetSettings().disabled
         and PawnBags and PawnBags.IsEnabled and PawnBags:IsEnabled()
@@ -301,6 +324,8 @@ scan = function()
     end
     local visited, slots, missing, unique, activeLinks = {}, {}, {}, {}, {}
     local pending = false
+    local nativeResults = {}
+    local stock = stockPawnAdvisor()
     local now = GetTime()
     local function visit(button, external)
         if visited[button] then return end
@@ -313,7 +338,10 @@ scan = function()
         end
         slots[#slots + 1] = {button = button, link = link, host = external and external.host, ellesmere = external ~= nil}
         activeLinks[link] = true
-        if cache[link] == nil and not unique[link] and (not retryAt[link] or retryAt[link] <= now) then
+        local native = nativeArrow(button, link, stock and not external)
+        if type(native) == "boolean" and nativeResults[link] ~= true then nativeResults[link] = native end
+        if native ~= "pending" and cache[link] == nil and not unique[link]
+            and (not retryAt[link] or retryAt[link] <= now) then
             unique[link] = true
             missing[#missing + 1] = link
         end
@@ -355,7 +383,7 @@ scan = function()
         local link = missing[index]
         sequence = sequence + 1
         attempts[link] = sequence
-        local upgrades = addon.Evaluate(link)
+        local upgrades = addon.Evaluate(link, nativeResults[link])
         if upgrades ~= nil then
             cache[link] = upgrades
             retryAt[link] = nil

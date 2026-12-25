@@ -1,5 +1,5 @@
 local _, addon = ...
-addon.version = "0.2.9"
+addon.version = "0.2.10"
 
 function addon.IsReady()
     return type(PawnIsReady) == "function" and PawnIsReady()
@@ -246,11 +246,13 @@ PawnSpecIconsAPI = {
 }
 
 -- Use Pawn's own arrow eligibility first (including level requirements).
-function addon.Evaluate(link)
-    if not addon.IsReady() or type(PawnShouldItemLinkHaveUpgradeArrow) ~= "function" then
-        return nil, "pawn-not-ready"
+function addon.Evaluate(link, nativeEligible)
+    if not addon.IsReady() then return nil, "pawn-not-ready" end
+    local eligible = nativeEligible
+    if type(eligible) ~= "boolean" then
+        if type(PawnShouldItemLinkHaveUpgradeArrow) ~= "function" then return nil, "pawn-not-ready" end
+        eligible = PawnShouldItemLinkHaveUpgradeArrow(link, true)
     end
-    local eligible = PawnShouldItemLinkHaveUpgradeArrow(link, true)
     if eligible == nil then return nil, "pending" end
     if eligible then
         local upgrades, reason = addon.GetScaleUpgrades(link)

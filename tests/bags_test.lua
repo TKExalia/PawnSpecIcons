@@ -394,4 +394,31 @@ assert(shown(ContainerFrame3.buttons[40]) and now-promptStart<0.12)
 assert(eligibleCalls.waiting==waitCalls)
 eligibility.waiting=true;upgrades.waiting=frost
 flush();assert(shown(ContainerFrame3.buttons[1]))
-print("PawnSpecIcons bag lifecycle, scheduling, companion arrow, cross-slot dependency and EllesmereUI tests passed")
+-- On the verified stock Pawn version, do not consume its predicate budget.
+addon.Evaluate=evaluate
+C_AddOns={GetAddOnMetadata=function(name,key) assert(name=="Pawn" and key=="Version");return "2.14.12" end}
+ContainerFrame3.shown=false; ContainerFrame1.shown=true
+for i=1,6 do set(0,i,nil) end
+set(0,1,"native-good");upgrades["native-good"]=frost
+set(0,2,"native-bad");upgrades["native-bad"]=frost
+set(0,3,"native-good") -- duplicate ready result should rescue a pending slot
+set(0,4,"native-pending");upgrades["native-pending"]=frost
+for _,button in ipairs({a,b,c,d}) do button.UpgradeIcon=widget() end
+a.PawnLastCheckedItemLink="old-item"; a.PawnLastCheckedRefresh=1
+b.PawnLastCheckedItemLink="native-bad";b.PawnLastCheckedRefresh=2;b.UpgradeIcon:Hide()
+c.PawnLastCheckedItemLink="native-good";c.PawnLastCheckedRefresh=2
+d.PawnLastCheckedItemLink="native-pending";d.PawnLastCheckedRefresh=nil
+fire("BAG_UPDATE_DELAYED");flush(1)
+assert(shown(a) and not shown(b) and shown(c) and not shown(d))
+assert(not eligibleCalls["native-good"] and not eligibleCalls["native-bad"] and not eligibleCalls["native-pending"])
+d.PawnLastCheckedRefresh=2;flush()
+assert(shown(d) and not eligibleCalls["native-pending"])
+-- Unknown version uses public API again; missing native icon does too.
+C_AddOns.GetAddOnMetadata=function()return "unknown" end
+refresh()
+assert(eligibleCalls["native-good"]==1)
+C_AddOns.GetAddOnMetadata=function()return "2.14.12" end
+a.UpgradeIcon=nil;c.UpgradeIcon=nil
+refresh()
+assert(eligibleCalls["native-good"]==2)
+print("PawnSpecIcons bag lifecycle, scheduling, native arrow reuse, cross-slot dependency and EllesmereUI tests passed")

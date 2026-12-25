@@ -51,7 +51,7 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 
 ### Live test checklist
 
-1. Confirm `/psi status` shows version 0.2.9, Pawn ready, default bags.
+1. Confirm `/psi status` shows version 0.2.10, Pawn ready, default bags.
 2. Open bags containing a known Pawn upgrade; check green arrow and marker against the tooltip.
 3. Enable two Pawn scales and verify that an item upgrading both shows two markers.
 4. Move items between slots, change gear and change selected Pawn scales.
@@ -103,3 +103,7 @@ Initial in-game testing confirmed that indicators appear, but the original marke
 ## v0.2.9 latency and quest turn-in
 
 Budget ready bag evaluations by elapsed profiling time (3 ms, max 24; fallback eight) and continue remaining ready work on the next frame. Nil results back off for 120 ms, and slow retry timers can be superseded by immediate UI requests. Preserve Pawn's own budget throttle, fair ordering, cache invalidation and stale-overlay safety; a single expensive evaluation can exceed the target. Quest rewards now use the same normalized evaluation as bag items (native plus optional cross-weapon), independently of the weapon toggle for normal upgrades. A QUEST_COMPLETE fallback and bounded retries for missing buttons/counts support delayed turn-in data. Only companion-only upgrades draw an extra arrow; never modify Pawn's quest advisor. Live check opening a large bag cold/after a gear change, and completing a quest with an ordinary armor upgrade plus a cross-weapon candidate. Actual latency depends on Pawn and client data.
+
+## v0.2.10 native arrow result reuse
+
+Pawn 2.14.12 has one budgeted arrow predicate shared by native bags and consumers. Its 8.33 ms allowance per 250 ms can be exhausted by duplicate companion calls. For that verified version only, read the stock button's published-in-instance cache stamp, exact checked hyperlink and UpgradeIcon visibility (never write them). Pending or mismatched slots wait for Pawn's own processing rather than re-querying. A ready duplicate link can supply the result for other slots. Pass confirmed true/false into the existing scale evaluator; cross-weapon checks are unchanged. If Pawn's bag advisor is disabled, another bag addon owns the advisor, the version differs, or the native icon is absent, retain the previous public-query path where applicable. Quest reward evaluation remains unchanged. This is intentionally version-gated because the fields are implementation details, not a stable API. Verify with a cold full stock bag, /psi off/on and LootAdvisor 0.1.6; compare native arrow latency with companion addons disabled. No changes to Pawn or its throttle.
