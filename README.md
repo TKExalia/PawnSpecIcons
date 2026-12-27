@@ -1,8 +1,8 @@
 # PawnSpecIcons
 
-An independent World of Warcraft: Forever companion addon for [Pawn](https://www.curseforge.com/wow/addons/pawn). It shows which of your visible Pawn scales consider a bag item an upgrade.
+An independent World of Warcraft: Forever companion addon for [Pawn](https://www.curseforge.com/wow/addons/pawn). It marks bag items and quest rewards with icons for the visible Pawn scales they improve.
 
-**Status:** v0.2.10 reuses stock bag arrow results from Pawn 2.14.12 instead of competing for its shared query budget. Quest and unsupported bag integrations continue to use Pawn's public query.
+Version 0.2.10 reuses confirmed stock bag arrows on Pawn 2.14.12 to reduce delays. Markers may appear while Pawn finishes scanning other slots. Quest rewards, EllesmereUI Bags and other Pawn versions use Pawn's public query.
 
 ## Installation
 
@@ -24,6 +24,8 @@ Target interface: `16001`. Reference Pawn version: 2.14.12.
 
 ### Commands
 
+Use `/psi` or `/pawnspecicons`.
+
 | Command | Purpose |
 | --- | --- |
 | `/psi list` | List visible scales with their configuration numbers |
@@ -44,7 +46,7 @@ Scale numbers and effective companion weapon styles come from the current `/psi 
 
 Reverse comparisons evaluate compatible one-hand + shield or held-off-hand combinations from carried bags only, not bank items or prospective dual-wield weapon pairs. A one-handed weapon can qualify without an off-hand; an off-hand requires a positive-scoring main-hand. When both weapon configurations are allowed, any candidate forming an improved set can be marked, not just the single highest-scoring pair. If the equipped configuration is disallowed, only highest-scoring items of the valid alternate configuration are protected (ties included). Companion restrictions affect cross-weapon comparisons, not Pawn’s original arrow/tooltip or same-configuration calculations; existing Pawn exclusions take priority. Pawn weights are estimates; they do not capture every weapon-specific effect, enchant or set bonus. Disabling visual overlays does not disable the comparison API used by LootAdvisor; use `/psi weapons off` for that.
 
-Stock bags (legacy and modern/combined API shapes) and EllesmereUI Bags versions exposing EUI_Bags.RegisterItemOverlayIcon are supported. Other third-party bag replacements are not supported. EllesmereUI markers sit along the top edge to avoid its bottom-right upgrade arrow; carried bags only, not bank slots. Live testing of this bridge is pending. Overlays are hidden during combat to avoid changing bag frames. The original arrow is deliberately retained; there is no option to hide it yet. The in-game layout and texture availability must be validated on WoW Forever. Mocked regression tests are included.
+Stock bags (legacy and modern/combined API shapes) and EllesmereUI Bags versions exposing `EUI_Bags.RegisterItemOverlayIcon` are supported. Other third-party bag replacements are not supported. EllesmereUI markers sit along the top edge to avoid its bottom-right upgrade arrow; carried bags only, not bank slots. Live testing of this bridge is pending. Overlays are hidden during combat to avoid changing bag frames. The original arrow is deliberately retained; there is no option to hide it yet. The in-game layout and texture availability must be validated on WoW Forever. Mocked regression tests are included.
 
 ## Independence and licence
 

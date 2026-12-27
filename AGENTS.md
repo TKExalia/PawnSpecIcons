@@ -1,0 +1,9 @@
+# Working on PawnSpecIcons
+
+- Check `git status -sb` first. Read [Current status](DEVELOPMENT.md#current-status), Conventions and the newest [changelog](CHANGELOG.md) entries. Consult [README](README.md) for player behavior. Search only relevant modules and tests. Open the frozen archive for specific historical questions.
+- Work through implementation, validation and delivery independently. Keep updates brief, reuse verified findings and finish unblocked work before asking for a decision, access or client evidence.
+- Preserve Lua 5.1 and Forever compatibility, per-character settings and LootAdvisor API semantics. Use secure post-hooks and private non-interactive overlays. Never bundle or modify Pawn, its data or native arrows. Keep version-specific reads guarded.
+- For runtime changes advance the version together in PawnSpecIcons.toc, PawnSpecIcons.lua and tests/adapter_test.lua. Add a dated release above older versions in CHANGELOG.md and refresh README and live check references. Record documentation and tooling batches separately without bumping the addon.
+- Update Current status in place every batch. Maintain the baseline, verified results, outstanding issues and next check. Separate deferred work and move fixes out of open work. Keep detail in the changelog.
+- Add regression coverage for behavior changes. Run the [Windows suite](DEVELOPMENT.md#windows-regression-tests) or all [CI commands](DEVELOPMENT.md#ci-commands) before committing. Validate packaging when applicable. Distinguish mock results, Actions and client evidence.
+- Review the diff, stage only intended files and check the staged diff. Unless instructed otherwise, commit validated work in small descriptive commits on main and push normally. Compare HEAD with `git ls-remote origin refs/heads/main` and check Test for that push. Never force-push or overwrite unrelated changes.

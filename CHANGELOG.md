@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (development only)
+
+- Added Windows Lua 5.1 regression checks, a development handoff and a packaging checklist. No addon changes.
+
 ## 0.2.10 — 2026-12-25
 
 - Reuse confirmed native Pawn 2.14.12 stock bag arrow results instead of repeating its budgeted predicate. Wait for unresolved slots; guard the exact hyperlink and cache stamp. Leave unsupported versions, quest rewards and third-party bags on the original public API path.
