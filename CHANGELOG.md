@@ -4,6 +4,10 @@
 
 - Added Windows Lua 5.1 regression checks, a development handoff and a packaging checklist. No addon changes.
 
+## 0.2.12 — 2026-12-31
+
+- Fixed a source of Forever Dungeon Journal flicker. Same-item rebuilds and temporary item data delays keep existing markers visible. Reassigned rows clear immediately.
+
 ## 0.2.11 — 2026-12-31
 
 - Added optional scale and cross-weapon markers to Forever Dungeon Journal 4.0.3 loot rows, including compact mode. Use `/psi journal off` or `/psi journal on` per character.

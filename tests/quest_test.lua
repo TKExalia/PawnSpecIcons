@@ -156,6 +156,20 @@ local handler=eventHandlers.ADDON_LOADED
 handler.onEvent(handler,"ADDON_LOADED","ForeverDungeonJournal");flush()
 local overlay=assert(overlays[row])
 assert(overlay.shown and not overlay.arrow.shown)
+-- Equal-height rebuilds must never blank a marker between frames.
+local hides = 0
+function overlay:Hide() hides=hides+1; self.shown=false end
+for i=1,3 do
+    row.item={1}
+    rows.SetHeightHook()
+    assert(overlay.shown, "same item blinked during rebuild")
+    flush()
+end
+links[1]=nil
+addon.RefreshJournal();flush(1)
+assert(overlay.shown and hides==0)
+links[1]="armor";flush()
+assert(overlay.shown and hides==0)
 row.item={4}
 rows.SetHeightHook();assert(not overlay.shown);flush(1)
 links[4]="staff"

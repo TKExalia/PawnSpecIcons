@@ -13,6 +13,13 @@ local function enabled()
         and not settings.journalDisabled and not InCombatLockdown()
 end
 
+local function rowID(row)
+    local item = row.item
+    local id = type(item) == "table" and item[1]
+    if type(id) == "number" and id > 0 and not item.ownTip and row.icon
+        and type(row.icon.GetWidth) == "function" and row:IsVisible() then return id end
+end
+
 local function scan()
     if not enabled() then clear(); return end
     if not addon.IsReady() then clear(); return true end
@@ -22,11 +29,8 @@ local function scan()
     local top, bottom = scroll:GetTop(), scroll:GetBottom()
     local visited, results, pending = {}, {}, false
     for _, row in ipairs({content:GetChildren()}) do
-        local item, icon = row.item, row.icon
-        local id = type(item) == "table" and item[1]
-        if type(id) == "number" and id > 0 and not item.ownTip and icon
-            and type(icon.GetWidth) == "function" and row:IsVisible()
-            and top and bottom and (row:GetBottom() or top) < top
+        local id = rowID(row)
+        if id and top and bottom and (row:GetBottom() or top) < top
             and (row:GetTop() or bottom) > bottom then
             if results[id] == nil then
                 local _, link = getInfo(id)
@@ -38,7 +42,11 @@ local function scan()
             local upgrades = results[id]
             if upgrades and #upgrades > 0 then
                 visited[row] = true
-                addon.RenderItemMarkers(overlays, row, upgrades, icon:GetWidth() < 30)
+                addon.RenderItemMarkers(overlays, row, upgrades, row.icon:GetWidth() < 30)
+                overlays[row].itemID = id
+            elseif not upgrades and retries < 20 and overlays[row] and overlays[row].itemID == id then
+                -- Keep the last result only while this same item is pending.
+                visited[row] = true
             end
         end
     end
@@ -79,7 +87,9 @@ local function attach()
     content = rows
     -- FDJ 4.0.3 finishes each loot rebuild with SetHeight, even for equal-sized lists.
     hooksecurefunc(rows, "SetHeight", function()
-        clear()
+        for row, overlay in pairs(overlays) do
+            if overlay.itemID ~= rowID(row) then overlay:Hide() end
+        end
         addon.RefreshJournal()
     end)
     rows:HookScript("OnShow", addon.RefreshJournal)

@@ -2,7 +2,7 @@
 
 An independent World of Warcraft: Forever companion addon for [Pawn](https://www.curseforge.com/wow/addons/pawn). It marks bag items, quest rewards and Forever Dungeon Journal loot with icons for the visible Pawn scales they improve.
 
-Version 0.2.11 adds optional Forever Dungeon Journal support. PawnSpecIcons reuses confirmed stock bag arrows on Pawn 2.14.12 to reduce delays. Markers may appear while Pawn finishes scanning other slots. Quest rewards, EllesmereUI Bags and other Pawn versions use Pawn's public query.
+Version 0.2.12 keeps Forever Dungeon Journal icons visible when the same loot rows refresh. PawnSpecIcons reuses confirmed stock bag arrows on Pawn 2.14.12 to reduce delays. Markers may appear while Pawn finishes scanning other slots. Quest rewards, EllesmereUI Bags and other Pawn versions use Pawn's public query.
 
 ## Installation
 
