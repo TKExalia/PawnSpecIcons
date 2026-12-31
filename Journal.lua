@@ -20,6 +20,28 @@ local function rowID(row)
         and type(row.icon.GetWidth) == "function" and row:IsVisible() then return id end
 end
 
+-- FDJ 4.0.3 owns GameTooltip with the loot row and sets its hyperlink
+-- before positioning it. Use the displayed result, never rescore on hover.
+local tooltip, annotated
+local function annotate(tip, link)
+    local row = tip:GetOwner()
+    local overlay = overlays[row]
+    if not overlay or annotated or not overlay:IsShown() or not enabled()
+        or rowID(row) ~= overlay.itemID or type(link) ~= "string"
+        or tonumber(link:match("item:(%d+)")) ~= overlay.itemID or tip:NumLines() == 0 then return end
+    annotated = true
+    for _, upgrade in ipairs(overlay.upgrades) do
+        local detail = upgrade.crossWeapon and "weapon set upgrade" or "upgrade"
+        local percent = upgrade.percent
+        if type(percent) == "number" and percent > 0 and percent < 100 then
+            detail = detail .. string.format(" +%.1f%%", percent * 100)
+        elseif upgrade.alternateSet then
+            detail = "best alternate set"
+        end
+        tip:AddLine("PawnSpecIcons: " .. upgrade.label .. " (" .. detail .. ")", 0.3, 1, 0.3, true)
+    end
+end
+
 local function scan()
     if not enabled() then clear(); return end
     if not addon.IsReady() then clear(); return true end
@@ -42,8 +64,9 @@ local function scan()
             local upgrades = results[id]
             if upgrades and #upgrades > 0 then
                 visited[row] = true
-                addon.RenderItemMarkers(overlays, row, upgrades, row.icon:GetWidth() < 30)
+                addon.RenderItemMarkers(overlays, row, upgrades, row.icon:GetWidth() < 30, true)
                 overlays[row].itemID = id
+                overlays[row].upgrades = upgrades
             elseif not upgrades and retries < 20 and overlays[row] and overlays[row].itemID == id then
                 -- Keep the last result only while this same item is pending.
                 visited[row] = true
@@ -52,6 +75,12 @@ local function scan()
     end
     for row, overlay in pairs(overlays) do
         if not visited[row] then overlay:Hide() end
+    end
+    -- The cursor can already be over a row when delayed item data arrives.
+    if tooltip and not annotated and tooltip:IsShown() and visited[tooltip:GetOwner()] then
+        local _, link = tooltip:GetItem()
+        annotate(tooltip, link)
+        if annotated then tooltip:Show() end
     end
     return pending
 end
@@ -85,6 +114,14 @@ local function attach()
     if not scroll or type(scroll.HookScript) ~= "function" or type(scroll.GetTop) ~= "function"
         or type(scroll.GetBottom) ~= "function" or type(scroll.GetVerticalScroll) ~= "function" then return end
     content = rows
+    local tip = GameTooltip
+    if tip and type(tip.SetHyperlink) == "function" and type(tip.GetOwner) == "function"
+        and type(tip.GetItem) == "function" and type(tip.NumLines) == "function"
+        and type(tip.HookScript) == "function" and type(tip.AddLine) == "function" then
+        tooltip = tip
+        tip:HookScript("OnTooltipCleared", function() annotated = nil end)
+        hooksecurefunc(tip, "SetHyperlink", annotate)
+    end
     -- FDJ 4.0.3 finishes each loot rebuild with SetHeight, even for equal-sized lists.
     hooksecurefunc(rows, "SetHeight", function()
         for row, overlay in pairs(overlays) do

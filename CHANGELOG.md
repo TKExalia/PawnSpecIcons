@@ -4,6 +4,11 @@
 
 - Added Windows Lua 5.1 regression checks, a development handoff and a packaging checklist. No addon changes.
 
+## 0.2.13 — 2026-12-31
+
+- Show a green arrow on every marked Forever Dungeon Journal item, including normal armor upgrades. Bag and quest arrow behavior is unchanged.
+- Explain each marked scale in the journal tooltip using the row’s comparison result, including weapon sets and percentages when available.
+
 ## 0.2.12 — 2026-12-31
 
 - Fixed a source of Forever Dungeon Journal flicker. Same-item rebuilds and temporary item data delays keep existing markers visible. Reassigned rows clear immediately.

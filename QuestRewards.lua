@@ -39,7 +39,7 @@ local function rewardLink(isLog, kind, index)
     return link
 end
 
-function addon.RenderItemMarkers(pool, button, upgrades, compact)
+function addon.RenderItemMarkers(pool, button, upgrades, compact, showArrow)
     local icon = button.Icon or button.icon or button.IconTexture
         or (button:GetName() and _G[button:GetName() .. "IconTexture"])
     local overlay = pool[button]
@@ -67,9 +67,8 @@ function addon.RenderItemMarkers(pool, button, upgrades, compact)
     local size = math.max(1, math.floor(math.min(width, height) * 0.43))
     local arrowSize = compact and size or 18
     overlay.arrow:SetSize(arrowSize, arrowSize)
-    -- Normal scale upgrades need markers only; leave Pawn's quest arrow
-    -- untouched. Companion-only weapon upgrades also need our own arrow.
-    if upgrades.companionArrow then overlay.arrow:Show() else overlay.arrow:Hide() end
+    -- Pawn supplies the normal quest arrow. Journal rows have no native arrow.
+    if showArrow then overlay.arrow:Show() else overlay.arrow:Hide() end
     local markers = addon.BuildMarkers(upgrades)
     for i = 1, 3 do
         local data = markers[i]
@@ -146,7 +145,7 @@ local function scan()
         elseif #upgrades == 0 then
             hide(button)
         else
-            addon.RenderItemMarkers(overlays, button, upgrades)
+            addon.RenderItemMarkers(overlays, button, upgrades, false, upgrades.companionArrow)
         end
     end
     for i = 1, choices do inspect("choice", i, i) end

@@ -20,6 +20,7 @@ local function widget()
     function w:SetAllPoints(icon) self:SetSize(icon:GetWidth(),icon:GetHeight()) end
     function w:Show() self.shown=true end
     function w:Hide() self.shown=false end
+    function w:IsShown() return self.shown end
     function w:IsVisible() return self.shown end
     function w:GetWidth() return self.width or 37 end
     function w:GetHeight() return self.height or 37 end
@@ -152,10 +153,22 @@ ForeverDungeonJournalFrame={lootContent=rows}
 local links = {"armor","staff","weak"}
 C_Item={GetItemInfo=function(id) return "item", links[id] end}
 PawnCommon.ShowQuestUpgradeAdvisor=false
+function GameTooltip:SetHyperlink() end
+function GameTooltip:GetOwner() return self.owner end
+function GameTooltip:NumLines() return 1 + #self.lines end
 local handler=eventHandlers.ADDON_LOADED
 handler.onEvent(handler,"ADDON_LOADED","ForeverDungeonJournal");flush()
 local overlay=assert(overlays[row])
-assert(overlay.shown and not overlay.arrow.shown)
+assert(overlay.shown and overlay.arrow.shown)
+GameTooltip:SetHyperlinkHook("item:1")
+assert(#GameTooltip.lines==0)
+GameTooltip.owner=row
+GameTooltip:SetHyperlinkHook("item:2")
+assert(#GameTooltip.lines==0)
+GameTooltip:SetHyperlinkHook("|Hitem:1:0|h[Gloves]|h")
+GameTooltip:SetHyperlinkHook("item:1")
+assert(#GameTooltip.lines==1 and GameTooltip.lines[1]:find("upgrade +10.0%",1,true))
+GameTooltip.cleared();GameTooltip.lines={};GameTooltip.owner=nil
 -- Equal-height rebuilds must never blank a marker between frames.
 local hides = 0
 function overlay:Hide() hides=hides+1; self.shown=false end
@@ -172,10 +185,13 @@ links[1]="armor";flush()
 assert(overlay.shown and hides==0)
 row.item={4}
 rows.SetHeightHook();assert(not overlay.shown);flush(1)
+GameTooltip.owner=row;GameTooltip.link="item:4"
 links[4]="staff"
 row.icon:SetSize(22,22)
 flush()
 assert(overlay.shown and overlay.arrow.shown and overlay.arrow.width==9)
+assert(#GameTooltip.lines==1 and GameTooltip.lines[1]:find("weapon set upgrade +25.0%",1,true))
+GameTooltip.cleared();GameTooltip.lines={};GameTooltip.owner=nil
 settings.crossWeapons=false;addon.RefreshJournal();flush();assert(not overlay.shown)
 settings.crossWeapons=true
 row.item={3};rows.SetHeightHook();flush();assert(not overlay.shown)
