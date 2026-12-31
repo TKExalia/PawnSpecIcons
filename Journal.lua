@@ -42,6 +42,55 @@ local function annotate(tip, link)
     end
 end
 
+-- Compare IDs, since enchants and link formatting can differ from journal loot.
+local function equippedIDs()
+    local ids = {}
+    for slot = 1, 19 do
+        local id
+        if type(GetInventoryItemID) == "function" then
+            id = GetInventoryItemID("player", slot)
+        elseif type(GetInventoryItemLink) == "function" then
+            local link = GetInventoryItemLink("player", slot)
+            id = link and tonumber(link:match("item:(%d+)"))
+        end
+        if id then ids[id] = true end
+    end
+    return ids
+end
+
+local function uniqueLine(text)
+    if type(text) ~= "string" then return false end
+    -- Only the standalone restriction. Category limits can allow multiple copies.
+    local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%s*(.-)%s*$")
+    return plain == ITEM_UNIQUE_EQUIPPABLE or plain == "Unique-Equipped"
+end
+
+local scanner
+local function uniqueEquipped(link)
+    if C_TooltipInfo and type(C_TooltipInfo.GetHyperlink) == "function" then
+        local data = C_TooltipInfo.GetHyperlink(link)
+        if data and data.lines and #data.lines > 0 then
+            for _, line in ipairs(data.lines) do
+                if uniqueLine(line.leftText) then return true end
+            end
+            return false
+        end
+    end
+    if not scanner then
+        scanner = CreateFrame("GameTooltip", "PawnSpecIconsJournalScan", UIParent, "GameTooltipTemplate")
+    end
+    scanner:SetOwner(UIParent, "ANCHOR_NONE")
+    scanner:ClearLines()
+    scanner:SetHyperlink(link)
+    local found = false
+    for i = 1, scanner:NumLines() do
+        local line = _G["PawnSpecIconsJournalScanTextLeft" .. i]
+        if line and uniqueLine(line:GetText()) then found = true; break end
+    end
+    scanner:Hide()
+    return found
+end
+
 local function scan()
     if not enabled() then clear(); return end
     if not addon.IsReady() then clear(); return true end
@@ -49,6 +98,7 @@ local function scan()
     if type(getInfo) ~= "function" then clear(); return end
     local scroll = content:GetParent()
     local top, bottom = scroll:GetTop(), scroll:GetBottom()
+    local equipped
     local visited, results, pending = {}, {}, false
     for _, row in ipairs({content:GetChildren()}) do
         local id = rowID(row)
@@ -58,6 +108,13 @@ local function scan()
                 local _, link = getInfo(id)
                 local upgrades
                 if type(link) == "string" and link ~= "" then upgrades = addon.Evaluate(link) end
+                if upgrades and #upgrades > 0 then
+                    equipped = equipped or equippedIDs()
+                    if equipped[id] then
+                        local ok, unique = pcall(uniqueEquipped, link)
+                        if ok and unique then upgrades = {} end
+                    end
+                end
                 if not upgrades then pending = true end
                 results[id] = upgrades or false
             end

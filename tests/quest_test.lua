@@ -198,6 +198,45 @@ row.item={3};rows.SetHeightHook();flush();assert(not overlay.shown)
 row.item={1,ownTip=true};rows.SetHeightHook();flush();assert(not overlay.shown)
 row.item={1};row.top=170;scroll.OnVerticalScroll();flush();assert(not overlay.shown)
 row.top=80;scroll.OnVerticalScroll();flush();assert(overlay.shown)
+-- Band of Crimson Light: an enchanted copy in either finger slot blocks
+-- the journal recommendation, but ordinary duplicate rings remain valid.
+local worn = 11
+function GetInventoryItemLink(unit, slot)
+    if slot == worn then return "|Hitem:274295:123|h[Band]|h" end
+end
+ITEM_UNIQUE_EQUIPPABLE="Unique-Equipped"
+local restriction = ITEM_UNIQUE_EQUIPPABLE
+C_TooltipInfo={GetHyperlink=function()
+    return {lines={{leftText="Band"}, {leftText=restriction}}}
+end}
+links[274295]="armor"
+row.item={274295}
+rows.SetHeightHook();flush();assert(not overlay.shown, "already wearing unique ring")
+GameTooltip.owner=row
+GameTooltip:SetHyperlinkHook("item:274295")
+assert(#GameTooltip.lines==0)
+GameTooltip.owner=nil
+worn=nil;addon.RefreshJournal();flush();assert(overlay.shown)
+worn=12;addon.RefreshJournal();flush();assert(not overlay.shown)
+restriction="Unique-Equipped: Group (2)"
+addon.RefreshJournal();flush();assert(overlay.shown)
+function GetInventoryItemID(_, slot) if slot==12 then return 274295 end end
+C_TooltipInfo=nil
+local create=CreateFrame
+function CreateFrame(kind,name,parent,template)
+    if name~="PawnSpecIconsJournalScan" then return create(kind,name,parent,template) end
+    local tip=widget()
+    function tip:SetOwner() end
+    function tip:ClearLines() end
+    function tip:SetHyperlink() end
+    function tip:NumLines() return 1 end
+    PawnSpecIconsJournalScanTextLeft1={GetText=function() return restriction end}
+    return tip
+end
+restriction="|cffffffffUnique-Equipped|r"
+addon.RefreshJournal();flush();assert(not overlay.shown)
+restriction="Finger"
+addon.RefreshJournal();flush();assert(overlay.shown)
 settings.journalDisabled=true;addon.RefreshJournal();assert(not overlay.shown)
 settings.journalDisabled=false;addon.RefreshJournal();flush();assert(overlay.shown)
 combat=true;event("PLAYER_REGEN_DISABLED");assert(not overlay.shown)

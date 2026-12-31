@@ -4,6 +4,10 @@
 
 - Added Windows Lua 5.1 regression checks, a development handoff and a packaging checklist. No addon changes.
 
+## 0.2.14 — 2026-12-31
+
+- Suppress journal markers and companion tooltip lines for an already equipped copy of a standalone Unique-Equipped item. Match item IDs across enchants. Leave ordinary duplicates, category limits and Pawn’s own tooltip alone.
+
 ## 0.2.13 — 2026-12-31
 
 - Show a green arrow on every marked Forever Dungeon Journal item, including normal armor upgrades. Bag and quest arrow behavior is unchanged.
