@@ -4,6 +4,10 @@
 
 - Added Windows Lua 5.1 regression checks, a development handoff and a packaging checklist. No addon changes.
 
+## 0.2.15 — 2026-12-31
+
+- Added upgrade arrows, scale markers and tooltip details to Forever Dungeon Journal quest choices and guaranteed rewards. Skip quest objectives, starters and navigation buttons. Both tabs follow `/psi journal`.
+
 ## 0.2.14 — 2026-12-31
 
 - Suppress journal markers and companion tooltip lines for an already equipped copy of a standalone Unique-Equipped item. Match item IDs across enchants. Leave ordinary duplicates, category limits and Pawn’s own tooltip alone.

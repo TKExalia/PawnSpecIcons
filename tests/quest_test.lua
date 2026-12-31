@@ -149,7 +149,25 @@ function row:GetFrameLevel() return 2 end
 row.icon=widget()
 row.icon:SetSize(38,38)
 row.item={1}
-ForeverDungeonJournalFrame={lootContent=rows}
+local questScroll, details = widget(), widget()
+questScroll.HookScript=scroll.HookScript
+questScroll.GetVerticalScroll=scroll.GetVerticalScroll
+questScroll.GetTop,questScroll.GetBottom=scroll.GetTop,scroll.GetBottom
+details.shown=false
+details.HookScript,details.SetHeight=rows.HookScript,rows.SetHeight
+function details:GetParent() return questScroll end
+local function questButton(id)
+    local b=widget()
+    b.item={id}
+    b.icon=widget()
+    b.icon:SetSize(34,34)
+    b.GetTop,b.GetBottom,b.GetFrameLevel=row.GetTop,row.GetBottom,row.GetFrameLevel
+    return b
+end
+local choice,guard,required,step=questButton(1),questButton(280696),questButton(1),questButton(1)
+function details:GetChildren() return choice,guard,required,step end
+ForeverDungeonJournalFrame={lootContent=rows,questDetailContent=details,
+    questAdditionalRewardButtons={guard},questRequiredItemButton=required,questStepItemButtons={step}}
 local links = {"armor","staff","weak"}
 C_Item={GetItemInfo=function(id) return "item", links[id] end}
 PawnCommon.ShowQuestUpgradeAdvisor=false
@@ -242,4 +260,21 @@ settings.journalDisabled=false;addon.RefreshJournal();flush();assert(overlay.sho
 combat=true;event("PLAYER_REGEN_DISABLED");assert(not overlay.shown)
 combat=false;addon.RefreshJournal();flush();assert(overlay.shown)
 rows.shown=false;rows.OnHide();assert(not overlay.shown)
+-- The Quests tab owns a separate scroll frame and includes "also receive" rewards.
+details.shown=true
+assert(details.OnShow, "journal quest panel was not attached")
+details.OnShow();flush(1)
+assert(overlays[choice].arrow.shown and not overlays[guard])
+assert(not overlays[required] and not overlays[step])
+links[280696]="armor";flush()
+assert(overlays[guard].shown and overlays[guard].arrow.shown)
+GameTooltip.owner=guard
+GameTooltip:SetHyperlinkHook("item:280696")
+assert(#GameTooltip.lines==1)
+guard.top=170;questScroll.OnVerticalScroll();flush();assert(not overlays[guard].shown)
+guard.top=80;questScroll.OnVerticalScroll();flush();assert(overlays[guard].shown)
+choice.item={1,page=true};details.SetHeightHook();assert(not overlays[choice].shown)
+flush();assert(not overlays[choice].shown and overlays[guard].shown)
+details.shown=false;details.OnHide();assert(not overlays[guard].shown)
+rows.shown=true;rows.OnShow();flush();assert(overlay.shown)
 print("PawnSpecIcons journal tests passed")

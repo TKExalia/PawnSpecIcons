@@ -2,9 +2,9 @@
 
 ## Current status
 
-- **Baseline** v0.2.14, Forever interface 16001, Pawn 2.14.12. Only this Pawn version can reuse stock bag arrow results. Require a matching cache stamp and exact link. Wait on pending slots. Journal rows, quests and supported fallback paths use the public predicate.
-- **Verified locally** Windows Lua 5.1 syntax for eight files, adapter, bag, quest and journal mocks, ZIP integrity and TOC contents. Journal mocks reproduced the equipped unique ring false positive and now cover both slots, removal and ordinary duplicates. Journal integration targets the installed 4.0.3 layout.
-- **Outstanding** Client verification remains open. Next, check Band of Crimson Light equipped and unequipped and confirm the reported journal flicker is gone in both layouts (step 9), then time a cold full stock bag and gear swap with Pawn alone, then with overlays off/on and LootAdvisor 0.1.6. Check for delayed or duplicate arrows. Continue with the [live checklist](#live-test-checklist).
+- **Baseline** v0.2.15, Forever interface 16001, Pawn 2.14.12. Only this Pawn version can reuse stock bag arrow results. Require a matching cache stamp and exact link. Wait on pending slots. Journal rows, quests and supported fallback paths use the public predicate.
+- **Verified locally** Windows Lua 5.1 syntax for eight files, adapter, bag, quest and journal mocks, ZIP integrity and TOC contents. Journal mocks reproduced the missing quest panel and now cover choices, delayed additional rewards, scrolling and tab changes. Journal integration targets the installed 4.0.3 layout.
+- **Outstanding** Client verification remains open. Next, verify Elementalist’s Guard on the journal Quests tab, check Band of Crimson Light equipped and unequipped and confirm the reported journal flicker is gone in both layouts (step 9), then time a cold full stock bag and gear swap with Pawn alone, then with overlays off/on and LootAdvisor 0.1.6. Check for delayed or duplicate arrows. Continue with the [live checklist](#live-test-checklist).
 - **Deferred** Graphical scale settings and optional native arrow hiding. Preserve Pawn's arrow unless a safe approach is agreed.
 - **Resolved in code** Missing companion arrows (0.2.4), Paladin alternate-set selection (0.2.6), normal quest markers (0.2.9) and redundant stock queries (0.2.10). See [release history](CHANGELOG.md) and [archived implementation notes](docs/DEVELOPMENT-archive.md) for details.
 
@@ -44,7 +44,7 @@ Markers default to 46% of the slot dimensions, with two at the bottom and the th
 
 Custom overrides are saved by exact Pawn scale identifier in `PawnSpecIconsDB`, separately per character. No assumption is made that the current spec equals every enabled Pawn scale.
 
-- `Journal.lua` watches the optional loot scroll frame and post-hooks the final content height update. It shares the quest renderer with a separate overlay pool.
+- `Journal.lua` watches the optional loot and quest detail scroll frames and post-hooks the final content height update. It shares the quest renderer with a separate overlay pool.
 - `QuestRewards.lua` handles reward choices, fixed rewards, delayed turn-in data and cross-weapon tooltip text. Respect Pawn's quest advisor.
 - Preserve `PawnSpecIconsAPI` v1 for LootAdvisor. `GetCrossWeaponUpgrades(link)` returns nil while pending and an empty array for a definite negative. Use Pawn's unenchanted scores and invalidate partner-dependent results when bag contents change.
 
@@ -83,7 +83,7 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 
 ### Live test checklist
 
-1. Confirm `/psi status` shows version 0.2.14, Pawn ready, default bags.
+1. Confirm `/psi status` shows version 0.2.15, Pawn ready, default bags.
 2. Open bags containing a known Pawn upgrade; check green arrow and marker against the tooltip.
 3. Enable two Pawn scales and verify that an item upgrading both shows two markers.
 4. Move items between slots, change gear and change selected Pawn scales.
@@ -93,7 +93,7 @@ GitHub Actions runs these checks. Mock coverage includes readiness, level eligib
 7. Check marker size, artwork and combat clearing. Compare 2H against 1H plus shield in both directions, remove a partner and toggle `/psi weapons`. Verify Paladin scale preferences and LootAdvisor updates.
 8. Check normal and cross-weapon rewards on quest turn-in, including tooltip deduplication. Repeat bag checks with EllesmereUI Bags, verifying API detection, reused slots and bank exclusion.
 
-9. With Forever Dungeon Journal 4.0.3, compare visible multi-scale and cross-weapon loot with Pawn. Wear Band of Crimson Light in either ring slot and verify no companion arrow, scale icon or tooltip line. Unequip and recheck eligibility. Check Dog Training Gloves and Illusionary Rod for an arrow and matching tooltip scale when marked. Watch for blinking while stationary and during repeated same-item refreshes. Scroll, switch bosses, filter, toggle compact mode and check delayed links, combat, clicks and tooltips. Verify `/psi journal off` survives reload without affecting bags or quests, then restore it and test with the journal absent.
+9. With Forever Dungeon Journal 4.0.3, compare visible multi-scale and cross-weapon loot with Pawn. On the Quests tab compare choices and additional rewards (Elementalist’s Guard, 280696) with Pawn, scroll and switch quests. Wear Band of Crimson Light in either ring slot and verify no companion arrow, scale icon or tooltip line. Unequip and recheck eligibility. Check Dog Training Gloves and Illusionary Rod for an arrow and matching tooltip scale when marked. Watch for blinking while stationary and during repeated same-item refreshes. Scroll, switch bosses, filter, toggle compact mode and check delayed links, combat, clicks and tooltips. Verify `/psi journal off` survives reload without affecting bags or quests, then restore it and test with the journal absent.
 
 ## Packaging
 

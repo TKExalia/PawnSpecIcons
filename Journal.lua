@@ -1,6 +1,6 @@
 local _, addon = ...
 local overlays = setmetatable({}, {__mode = "k"})
-local content, scheduled
+local loot, quests, scheduled
 local retries = 0
 
 local function clear()
@@ -9,14 +9,14 @@ end
 
 local function enabled()
     local settings = addon.GetSettings()
-    return content and content:IsVisible() and not settings.disabled
+    return ((loot and loot:IsVisible()) or (quests and quests:IsVisible())) and not settings.disabled
         and not settings.journalDisabled and not InCombatLockdown()
 end
 
 local function rowID(row)
     local item = row.item
     local id = type(item) == "table" and item[1]
-    if type(id) == "number" and id > 0 and not item.ownTip and row.icon
+    if type(id) == "number" and id > 0 and not item.ownTip and not item.page and row.icon
         and type(row.icon.GetWidth) == "function" and row:IsVisible() then return id end
 end
 
@@ -91,43 +91,67 @@ local function uniqueEquipped(link)
     return found
 end
 
+-- FDJ uses the same button template for objectives and rewards.
+local function collectRows(content, rows, excluded)
+    if not content or not content:IsVisible() then return end
+    local scroll = content:GetParent()
+    local top, bottom = scroll:GetTop(), scroll:GetBottom()
+    if not top or not bottom then return end
+    for _, row in ipairs({content:GetChildren()}) do
+        local id = rowID(row)
+        if id and not (excluded and excluded[row]) and (row:GetBottom() or top) < top
+            and (row:GetTop() or bottom) > bottom then
+            rows[row] = id
+        end
+    end
+end
+
+local function visibleRows()
+    local rows = {}
+    collectRows(loot, rows)
+    if quests and quests:IsVisible() then
+        local frame = ForeverDungeonJournalFrame
+        local excluded = {}
+        for _, key in ipairs({"questStartItemButton", "questRequiredItemButton", "questNoteItemButton"}) do
+            if frame[key] then excluded[frame[key]] = true end
+        end
+        for _, button in pairs(frame.questStepItemButtons or {}) do excluded[button] = true end
+        collectRows(quests, rows, excluded)
+    end
+    return rows
+end
+
 local function scan()
     if not enabled() then clear(); return end
     if not addon.IsReady() then clear(); return true end
     local getInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
     if type(getInfo) ~= "function" then clear(); return end
-    local scroll = content:GetParent()
-    local top, bottom = scroll:GetTop(), scroll:GetBottom()
     local equipped
     local visited, results, pending = {}, {}, false
-    for _, row in ipairs({content:GetChildren()}) do
-        local id = rowID(row)
-        if id and top and bottom and (row:GetBottom() or top) < top
-            and (row:GetTop() or bottom) > bottom then
-            if results[id] == nil then
-                local _, link = getInfo(id)
-                local upgrades
-                if type(link) == "string" and link ~= "" then upgrades = addon.Evaluate(link) end
-                if upgrades and #upgrades > 0 then
-                    equipped = equipped or equippedIDs()
-                    if equipped[id] then
-                        local ok, unique = pcall(uniqueEquipped, link)
-                        if ok and unique then upgrades = {} end
-                    end
-                end
-                if not upgrades then pending = true end
-                results[id] = upgrades or false
-            end
-            local upgrades = results[id]
+    for row, id in pairs(visibleRows()) do
+        if results[id] == nil then
+            local _, link = getInfo(id)
+            local upgrades
+            if type(link) == "string" and link ~= "" then upgrades = addon.Evaluate(link) end
             if upgrades and #upgrades > 0 then
-                visited[row] = true
-                addon.RenderItemMarkers(overlays, row, upgrades, row.icon:GetWidth() < 30, true)
-                overlays[row].itemID = id
-                overlays[row].upgrades = upgrades
-            elseif not upgrades and retries < 20 and overlays[row] and overlays[row].itemID == id then
-                -- Keep the last result only while this same item is pending.
-                visited[row] = true
+                equipped = equipped or equippedIDs()
+                if equipped[id] then
+                    local ok, unique = pcall(uniqueEquipped, link)
+                    if ok and unique then upgrades = {} end
+                end
             end
+            if not upgrades then pending = true end
+            results[id] = upgrades or false
+        end
+        local upgrades = results[id]
+        if upgrades and #upgrades > 0 then
+            visited[row] = true
+            addon.RenderItemMarkers(overlays, row, upgrades, row.icon:GetWidth() < 30, true)
+            overlays[row].itemID = id
+            overlays[row].upgrades = upgrades
+        elseif not upgrades and retries < 20 and overlays[row] and overlays[row].itemID == id then
+            -- Keep the last result only while this same item is pending.
+            visited[row] = true
         end
     end
     for row, overlay in pairs(overlays) do
@@ -155,22 +179,38 @@ local function schedule(delay)
 end
 
 function addon.RefreshJournal()
-    if not content then return end
+    if not loot and not quests then return end
     if not enabled() then clear(); return end
     retries = 0
     schedule(0)
 end
 
-local function attach()
-    local frame = ForeverDungeonJournalFrame
-    local rows = frame and frame.lootContent
-    if content or not rows or type(rows.GetChildren) ~= "function"
+local function watch(rows)
+    if not rows or type(rows.GetChildren) ~= "function"
         or type(rows.GetParent) ~= "function" or type(rows.SetHeight) ~= "function"
         or type(rows.HookScript) ~= "function" or type(rows.IsVisible) ~= "function" then return end
     local scroll = rows:GetParent()
     if not scroll or type(scroll.HookScript) ~= "function" or type(scroll.GetTop) ~= "function"
         or type(scroll.GetBottom) ~= "function" or type(scroll.GetVerticalScroll) ~= "function" then return end
-    content = rows
+    -- FDJ 4.0.3 finishes both panel rebuilds with SetHeight, even for equal-sized lists.
+    hooksecurefunc(rows, "SetHeight", function()
+        for row, overlay in pairs(overlays) do
+            if overlay.itemID ~= rowID(row) then overlay:Hide() end
+        end
+        addon.RefreshJournal()
+    end)
+    rows:HookScript("OnShow", addon.RefreshJournal)
+    rows:HookScript("OnHide", addon.RefreshJournal)
+    scroll:HookScript("OnVerticalScroll", addon.RefreshJournal)
+    return rows
+end
+
+local function attach()
+    local frame = ForeverDungeonJournalFrame
+    if not frame or loot or quests then return end
+    loot = watch(frame.lootContent)
+    quests = watch(frame.questDetailContent)
+    if not loot and not quests then return end
     local tip = GameTooltip
     if tip and type(tip.SetHyperlink) == "function" and type(tip.GetOwner) == "function"
         and type(tip.GetItem) == "function" and type(tip.NumLines) == "function"
@@ -179,16 +219,6 @@ local function attach()
         tip:HookScript("OnTooltipCleared", function() annotated = nil end)
         hooksecurefunc(tip, "SetHyperlink", annotate)
     end
-    -- FDJ 4.0.3 finishes each loot rebuild with SetHeight, even for equal-sized lists.
-    hooksecurefunc(rows, "SetHeight", function()
-        for row, overlay in pairs(overlays) do
-            if overlay.itemID ~= rowID(row) then overlay:Hide() end
-        end
-        addon.RefreshJournal()
-    end)
-    rows:HookScript("OnShow", addon.RefreshJournal)
-    rows:HookScript("OnHide", clear)
-    scroll:HookScript("OnVerticalScroll", addon.RefreshJournal)
     addon.RefreshJournal()
 end
 
