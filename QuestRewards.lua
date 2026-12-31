@@ -39,10 +39,10 @@ local function rewardLink(isLog, kind, index)
     return link
 end
 
-local function render(button, upgrades)
+function addon.RenderItemMarkers(pool, button, upgrades, compact)
     local icon = button.Icon or button.icon or button.IconTexture
         or (button:GetName() and _G[button:GetName() .. "IconTexture"])
-    local overlay = overlays[button]
+    local overlay = pool[button]
     if not overlay then
         overlay = CreateFrame("Frame", nil, button)
         overlay:EnableMouse(false)
@@ -50,10 +50,9 @@ local function render(button, upgrades)
         overlay.markers = {}
         local arrow = overlay:CreateTexture(nil, "OVERLAY")
         overlay.arrow = arrow
-        arrow:SetSize(18, 18)
         arrow:SetPoint("TOPLEFT", overlay, "TOPLEFT", 0, 0)
         if arrow.SetAtlas then arrow:SetAtlas("bags-greenarrow", false) end
-        overlays[button] = overlay
+        pool[button] = overlay
     end
     overlay:ClearAllPoints()
     if icon and icon.GetWidth and icon:GetWidth() > 0 then
@@ -66,6 +65,8 @@ local function render(button, upgrades)
     local width, height = overlay:GetWidth(), overlay:GetHeight()
     if width <= 0 or height <= 0 then width, height = button:GetHeight(), button:GetHeight() end
     local size = math.max(1, math.floor(math.min(width, height) * 0.43))
+    local arrowSize = compact and size or 18
+    overlay.arrow:SetSize(arrowSize, arrowSize)
     -- Normal scale upgrades need markers only; leave Pawn's quest arrow
     -- untouched. Companion-only weapon upgrades also need our own arrow.
     if upgrades.companionArrow then overlay.arrow:Show() else overlay.arrow:Hide() end
@@ -99,6 +100,7 @@ local function render(button, upgrades)
                     marker.label:Hide()
                 else
                     marker.texture:Hide()
+                    if marker.label.SetScale then marker.label:SetScale(compact and 0.6 or 1) end
                     marker.label:SetText(data.label)
                     marker.label:Show()
                 end
@@ -144,7 +146,7 @@ local function scan()
         elseif #upgrades == 0 then
             hide(button)
         else
-            render(button, upgrades)
+            addon.RenderItemMarkers(overlays, button, upgrades)
         end
     end
     for i = 1, choices do inspect("choice", i, i) end

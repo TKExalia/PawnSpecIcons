@@ -17,6 +17,7 @@ function addon.Evaluate(link)
 end
 local function widget()
     local w = {shown=true}
+    function w:SetAllPoints(icon) self:SetSize(icon:GetWidth(),icon:GetHeight()) end
     function w:Show() self.shown=true end
     function w:Hide() self.shown=false end
     function w:IsVisible() return self.shown end
@@ -26,7 +27,7 @@ local function widget()
     function w:SetTexture(t) self.texture=t end
     function w:SetAtlas(t) self.atlas=t end
     function w:SetText(t) self.text=t end
-    for _, name in ipairs({"SetPoint","ClearAllPoints","SetAllPoints","SetFrameLevel","EnableMouse","SetColorTexture"}) do w[name]=function() end end
+    for _, name in ipairs({"SetPoint","ClearAllPoints","SetFrameLevel","EnableMouse","SetColorTexture"}) do w[name]=function() end end
     return w
 end
 function CreateFrame(kind,name,parent)
@@ -128,3 +129,48 @@ settings.crossWeapons=true;addon.RefreshQuestRewards();flush()
 assert(shown(1) and shown(2) and overlays[buttons[2]].arrow.shown)
 event("QUEST_FINISHED");assert(not shown(1) and not shown(2))
 print("PawnSpecIcons quest reward tests passed")
+
+-- Journal uses the same renderer but owns its rows independently.
+assert(loadfile("Journal.lua"))("PawnSpecIcons",addon)
+event("PLAYER_LOGIN"); flush() -- optional addon absent
+local scroll, rows, row = widget(), widget(), widget()
+function rows:HookScript(name, callback) self[name]=callback end
+scroll.HookScript=rows.HookScript
+function rows:GetParent() return scroll end
+function rows:GetChildren() return row end
+function rows:SetHeight() end
+function scroll:GetVerticalScroll() return 0 end
+function scroll:GetTop() return 100 end
+function scroll:GetBottom() return 0 end
+function row:GetTop() return self.top or 90 end
+function row:GetBottom() return self:GetTop()-40 end
+function row:GetFrameLevel() return 2 end
+row.icon=widget()
+row.icon:SetSize(38,38)
+row.item={1}
+ForeverDungeonJournalFrame={lootContent=rows}
+local links = {"armor","staff","weak"}
+C_Item={GetItemInfo=function(id) return "item", links[id] end}
+PawnCommon.ShowQuestUpgradeAdvisor=false
+local handler=eventHandlers.ADDON_LOADED
+handler.onEvent(handler,"ADDON_LOADED","ForeverDungeonJournal");flush()
+local overlay=assert(overlays[row])
+assert(overlay.shown and not overlay.arrow.shown)
+row.item={4}
+rows.SetHeightHook();assert(not overlay.shown);flush(1)
+links[4]="staff"
+row.icon:SetSize(22,22)
+flush()
+assert(overlay.shown and overlay.arrow.shown and overlay.arrow.width==9)
+settings.crossWeapons=false;addon.RefreshJournal();flush();assert(not overlay.shown)
+settings.crossWeapons=true
+row.item={3};rows.SetHeightHook();flush();assert(not overlay.shown)
+row.item={1,ownTip=true};rows.SetHeightHook();flush();assert(not overlay.shown)
+row.item={1};row.top=170;scroll.OnVerticalScroll();flush();assert(not overlay.shown)
+row.top=80;scroll.OnVerticalScroll();flush();assert(overlay.shown)
+settings.journalDisabled=true;addon.RefreshJournal();assert(not overlay.shown)
+settings.journalDisabled=false;addon.RefreshJournal();flush();assert(overlay.shown)
+combat=true;event("PLAYER_REGEN_DISABLED");assert(not overlay.shown)
+combat=false;addon.RefreshJournal();flush();assert(overlay.shown)
+rows.shown=false;rows.OnHide();assert(not overlay.shown)
+print("PawnSpecIcons journal tests passed")

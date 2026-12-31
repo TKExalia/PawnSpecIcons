@@ -168,6 +168,12 @@ function addon.Command(input)
         settings.disabled = command == "off"
         addon.Invalidate()
         message(settings.disabled and "disabled" or "enabled")
+    elseif command == "journal" then
+        if rest == "on" or rest == "off" then
+            settings.journalDisabled = rest == "off"
+            if addon.RefreshJournal then addon.RefreshJournal() end
+        end
+        message("Journal markers: " .. (settings.journalDisabled and "off" or "on") .. ". Use /psi journal on or off.")
     elseif command == "weapons" then
         if rest ~= "on" and rest ~= "off" then
             message("Cross-weapon comparison: " .. (settings.crossWeapons and "on" or "off") .. ". Use /psi weapons on or off."); return
@@ -222,9 +228,10 @@ function addon.Command(input)
     elseif command == "status" then
         message(addon.version .. " | Pawn " .. (addon.IsReady() and "ready" or "not ready")
             .. " | " .. (settings.disabled and "disabled" or "enabled")
+            .. " | Journal " .. (settings.journalDisabled and "off" or "on")
             .. " | Weapon comparison " .. (settings.crossWeapons and "on" or "off")
             .. " | " .. (addon.GetBagCompatibility and addon.GetBagCompatibility() or (PawnIsAThirdPartyBagRegistered and "third-party bags detected (unsupported)" or "default bags")))
     else
-        message("/psi list | icon <number> <spec or texture ID> | label <number> <1–3 characters> | reset <number> | size 30–48 | weapons on/off | weaponstyle <number> auto/pawn/1h/2h | on | off | status")
+        message("/psi list | icon <number> <spec or texture ID> | label <number> <1–3 characters> | reset <number> | size 30–48 | journal on/off | weapons on/off | weaponstyle <number> auto/pawn/1h/2h | on | off | status")
     end
 end

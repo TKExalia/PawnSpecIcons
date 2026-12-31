@@ -1,7 +1,7 @@
 local addon = {}
 assert(loadfile("PawnSpecIcons.lua"))("PawnSpecIcons", addon)
 assert(loadfile("Icons.lua"))("PawnSpecIcons", addon)
-assert(addon.version == "0.2.10")
+assert(addon.version == "0.2.11")
 local result, reason = addon.GetScaleUpgrades(nil)
 assert(result == nil and reason == "invalid-item")
 result, reason = addon.GetScaleUpgrades("item:1")
@@ -289,6 +289,10 @@ addon.Command("weaponstyle 3 1h")
 assert(#addon.Evaluate("staff")==0)
 addon.Command("weaponstyle 3 auto")
 assert(#addon.Evaluate("staff")==1)
+addon.Command("journal off")
+assert(addon.GetSettings().journalDisabled and not addon.GetSettings().disabled)
+addon.Command("journal on")
+assert(not addon.GetSettings().journalDisabled)
 -- Do not infer Paladin preferences for other classes; retain explicit Pawn restrictions.
 function UnitClass() return "Warrior","WARRIOR",1 end
 assert(addon.GetWeaponStyle("Protection","Protection")=="pawn")

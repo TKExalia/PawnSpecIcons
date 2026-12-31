@@ -444,6 +444,7 @@ local function invalidateBagPairs()
     retryAt = {}
     addon.InvalidatePairInventory()
     if addon.RefreshQuestRewards then addon.RefreshQuestRewards() end
+    if addon.RefreshJournal then addon.RefreshJournal() end
     for link, result in pairs(cache) do
         if result.bagDependent then cache[link] = nil end
     end
@@ -455,6 +456,7 @@ function addon.Invalidate()
     cache = {}
     retryAt = {}
     if addon.RefreshQuestRewards then addon.RefreshQuestRewards() end
+    if addon.RefreshJournal then addon.RefreshJournal() end
     -- Pawn refreshes can occur frequently. Preserve valid-looking markers
     -- during revalidation and let the scan remove them on a definite negative.
     if not addon.IsReady() or not enabled() or InCombatLockdown() then hideAll() end

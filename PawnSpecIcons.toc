@@ -2,12 +2,13 @@
 ## Title: PawnSpecIcons
 ## Notes: Specialization-specific Pawn upgrade indicators.
 ## Author: TKExalia
-## Version: 0.2.10
+## Version: 0.2.11
 ## Dependencies: Pawn
-## OptionalDeps: EllesmereUIBags
+## OptionalDeps: EllesmereUIBags, ForeverDungeonJournal
 ## SavedVariablesPerCharacter: PawnSpecIconsDB
 
 PawnSpecIcons.lua
 Icons.lua
 Bags.lua
 QuestRewards.lua
+Journal.lua
